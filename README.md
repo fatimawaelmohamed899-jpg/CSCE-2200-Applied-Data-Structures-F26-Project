@@ -17,12 +17,16 @@ System Architecture
 | **Delta Encoder & Huffman Tree** | `DeltaEncoder.cpp`, `HuffmanTree.hpp`, `TelemetryCompressor.hpp` | Differential delta encoder, 6-byte packed `HuffmanNode` static pool tree, array-backed min-heap, and compression wrapper. |
 | **CLI Entry Point** | `main.cpp` | Interactive CLI to load CSV or generated samples, run Delta + Huffman compression, and view Raw vs. Delta values. |
 
-RAM Optimization Constraints
-Zero Dynamic Allocation: Avoidance of malloc, free, new, and delete.
-Zero STL Usage: Hand-crafted data structures replacing <vector>, <queue>, and <map>.
-Struct Memory Packing: #pragma pack(push, 1) keeps each HuffmanNode at 6 bytes (int16_t symbol, uint16_t frequency, two uint8_t indices).
-Pointer Elimination: Replaces pointers with compact uint8_t static array indices.
-Project Directory Structure
+## RAM Optimization Constraints
+
+1. **Zero Dynamic Allocation:** Avoidance of `malloc`, `free`, `new`, and `delete`.
+2. **Zero STL Usage:** Hand-crafted data structures replacing `<vector>`, `<queue>`, and `<map>`.
+3. **Struct Memory Packing:** `#pragma pack(push, 1)` keeps each `HuffmanNode` at **6 bytes** (`int16_t` symbol, `uint16_t` frequency, two `uint8_t` indices).
+4. **Pointer Elimination:** Replaces pointers with compact `uint8_t` static array indices.
+
+## Project Directory Structure
+
+```text
 CSCE2200_Telemetry_Framework/
 ├── docs/
 │   └── index.html              # Interactive web simulator (deployed via Vercel)
@@ -41,4 +45,4 @@ CSCE2200_Telemetry_Framework/
 │   ├── DeltaEncoder.cpp        # Differential Delta Encoder (header-guarded)
 │   └── main.cpp                # CLI application entry point
 └── README.md                   # System documentation & build guidelines
-
+```
