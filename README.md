@@ -1,52 +1,44 @@
-# Embedded Telemetry Compression & Processing Framework
-
-An ultra-low memory, zero-heap, zero-STL C++ data processing and lossless compression system tailored for microcontrollers (e.g., Arduino ATmega328P, ESP32) with severe RAM constraints.
-
-## 📌 System Architecture
-
+Embedded Telemetry Compression & Processing Framework
+An ultra-low memory, zero-heap, zero-STL C++ data processing and lossless compression system tailored for microcontrollers with severe RAM constraints.
+Live Interactive Simulator
+Try the browser-based telemetry simulator and RAM/compression dashboard here: https://<your-project-name>.vercel.app/
+(Runs completely client-side from docs/index.html — no hardware or compilation required.)
+System Architecture
 +------------------+     +-------------------+     +-------------------+     +--------------------+
-|  Sensor Input    | --> |  Delta Encoder    | --> | Huffman Min-Heap  | --> | Bit-Stream Output  |
-| (Analog Sampling)|     | (Pre-Conditioner) |     | (Static Pool Tree)|     | (Arduino)  |
+|  Signal Source   | --> |   Ring Buffer /   | --> |  Delta Encoder    | --> | Huffman Min-Heap   |
+|  & Sampler       |     |   Sliding Window  |     | (Pre-Conditioner) |     | (Static Pool Tree) |
 +------------------+     +-------------------+     +-------------------+     +--------------------+
 
-
-## 👥 Milestone 1 Team Work Breakdown
-
-| Team Member | Scope / Assigned Component | Responsibilities & Data Structures |
+| Scope / Component | Files | Responsibilities & Data Structures |
 | :--- | :--- | :--- |
-| **Member 1** | Packet Queue & Circular Buffer | Implements `CircularBuffer.hpp` and `Queue.hpp` for telemetry packet queueing with zero dynamic allocation. |
-| **Member 2** | Monotonic Deque | Implements `MonotonicDeque.hpp` for $O(1)$ sliding-window min/max tracking over sensor streams. |
-| **Member 3** | Min-Max Heap | Implements `MinMaxHeap.hpp` for double-ended priority management without dynamic memory. |
-| **Member 4** | Static HashMap | Implements `HashMap.hpp` using open addressing for telemetry symbol and lookup tables. |
-| **Member 5** | Delta Encoder & Huffman Tree | Implements header-only `HuffmanTree.hpp` (8-byte packed nodes, array-backed min-heap), `DeltaEncoder.cpp`.
-## 🛠️ RAM Optimization Constraints
+| **Circular Buffer, Sampler & Queue** | `CircularBuffer.hpp`, `Queue.hpp`, `SignalSource.hpp`, `Sampler.hpp` | Static ring buffer (`OVERWRITE_OLDEST` / `DROP_NEWEST`), FIFO packet queue, fixed-rate bitwise sampler, and CSV / generated signal sources. |
+| **Monotonic Deque & Moving Average** | `Deque.hpp`, `MonotonicDeque.hpp`, `SlidingWindow.hpp` | Static deque and monotonic deque for O(1) amortized sliding-window min/max and moving average tracking. |
+| **Static HashMap & Alarms** | `HashMap.hpp` | Open-addressing hash map (DJB2 + linear probing) mapping sensor IDs to channel statistics and threshold alarms. |
+| **Delta Encoder & Huffman Tree** | `DeltaEncoder.cpp`, `HuffmanTree.hpp`, `TelemetryCompressor.hpp` | Differential delta encoder, 6-byte packed `HuffmanNode` static pool tree, array-backed min-heap, and compression wrapper. |
+| **CLI Entry Point** | `main.cpp` | Interactive CLI to load CSV or generated samples, run Delta + Huffman compression, and view Raw vs. Delta values. |
 
-1. **Zero Dynamic Allocation:** Absolute avoidance of `malloc`, `free`, `new`, and `delete`.
-2. **Zero STL Usage:** Hand-crafted data structures replacing standard C++ library headers (`<vector>`, `<queue>`, `<map>`).
-3. **Struct Memory Packing:** Enforced `#pragma pack(push, 1)` ensuring `HuffmanNode` occupies exactly **8 bytes**.
-4. **Pointer Elimination:** Replaces 64-bit pointers with 16-bit static array indices (`uint16_t`).
-
-## 📂 Complete Project Directory Structure
-
+RAM Optimization Constraints
+Zero Dynamic Allocation: Avoidance of malloc, free, new, and delete.
+Zero STL Usage: Hand-crafted data structures replacing <vector>, <queue>, and <map>.
+Struct Memory Packing: #pragma pack(push, 1) keeps each HuffmanNode at 6 bytes (int16_t symbol, uint16_t frequency, two uint8_t indices).
+Pointer Elimination: Replaces pointers with compact uint8_t static array indices.
+Project Directory Structure
 CSCE2200_Telemetry_Framework/
+├── docs/
+│   └── index.html              # Interactive web simulator (deployed via Vercel)
 ├── include/
-│   ├── CircularBuffer.hpp      # Member 1: Static ring buffer for raw sensor data
-│   ├── HashMap.hpp             # Member 4: Static hash table (Open Addressing)
-│   ├── HuffmanTree.hpp         # Member 5: Header-only Huffman Tree & Min-Heap
-│   ├── MinMaxHeap.hpp          # Member 3: Double-ended priority queue
-│   ├── MonotonicDeque.hpp      # Member 2: Sliding-window O(1) min/max tracking
-│   └── Queue.hpp               # Member 1: Packet queue for serial transmission
+│   ├── CircularBuffer.hpp      # Static ring buffer (overwrite-oldest / drop-newest)
+│   ├── Deque.hpp               # Static double-ended queue
+│   ├── HashMap.hpp             # Static hash table (open addressing + alarms)
+│   ├── HuffmanTree.hpp         # Header-only Huffman Tree & Min-Heap
+│   ├── MonotonicDeque.hpp      # Sliding-window O(1) min/max tracking
+│   ├── Queue.hpp               # FIFO packet queue built on CircularBuffer
+│   ├── Sampler.hpp             # Multi-channel fixed-rate sampler
+│   ├── SignalSource.hpp        # Generated signals (Xorshift32) & CSV reader
+│   ├── SlidingWindow.hpp       # O(1) moving average + sliding min/max wrapper
+│   └── TelemetryCompressor.hpp # Delta + Huffman compression pipeline wrapper
 ├── src/
-│   ├── DeltaEncoder.cpp        # Member 5: Differential Delta Encoder logic
-│   ├── SensorSimulator.cpp     # Sensor data generation logic
-│   ├── TelemetryCompressor.cpp # Compression pipeline wrapper
-│   ├── TelemetryPipeline.cpp   # Complete end-to-end telemetry system
-│   └── main.cpp                # Application entry point
-├── tests/
-│   ├── test_circular_buffer.cpp# Member 1 Unit Tests
-│   ├── test_deque.cpp          # Member 2 Unit Tests
-│   ├── test_hashmap.cpp        # Member 4 Unit Tests
-│   ├── test_heaps.cpp          # Member 3 Unit Tests
-│   └── test_huffman.cpp        # Member 5 Unit Tests 
-├── CMakeLists.txt              # CMake build configuration
+│   ├── DeltaEncoder.cpp        # Differential Delta Encoder (header-guarded)
+│   └── main.cpp                # CLI application entry point
 └── README.md                   # System documentation & build guidelines
+
