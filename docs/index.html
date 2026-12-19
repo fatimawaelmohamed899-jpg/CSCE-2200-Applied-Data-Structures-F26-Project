@@ -1,36 +1,1342 @@
-            div.className = 'slot-deleted rounded-lg p-2 text-center mono text-[11px]';
-            div.innerHTML = `<div class="opacity-70">[${idx}]</div><div class="mt-1 font-bold">DELETED</div>`;
-          } else {
-            div.className = `rounded-lg p-2 text-center mono text-[11px] cursor-pointer ${slot.alarm ? 'bg-rose-500/20 border border-rose-500 text-rose-300' : 'slot-occupied'}`;
-            div.title = 'Click to delete (mark tombstone)';
-            div.innerHTML = `<div class="flex justify-between text-[10px] opacity-75"><span>[${idx}]</span><span>${slot.alarm ? '!' : 'OK'}</span></div><div class="font-bold text-white">${slot.id}</div><div class="text-[10px]">μ:${slot.mean.toFixed(0)}</div>`;
-            div.addEventListener('click', () => {
-              slot.state = 2;
-              $('hm-status').textContent = `Marked slot ${idx} ("${slot.id}") as tombstone (state = 2).`;
-              renderHM();
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>StaticCore Telemetry | Zero-Heap Embedded Processing & Compression</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'Fira Code', 'monospace'],
+                    },
+                    colors: {
+                        slate: {
+                            850: '#151e2e',
+                            900: '#0f172a',
+                            950: '#020617',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        /* Custom scrollbar for dark engineering aesthetic */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #020617; }
+        ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #334155; }
+        
+        /* Subtle grid background */
+        .bg-grid {
+            background-size: 36px 36px;
+            background-image: 
+                linear-gradient(to right, rgba(30, 41, 59, 0.35) 1px, transparent 1px),
+                linear-gradient(to bottom, rgba(30, 41, 59, 0.35) 1px, transparent 1px);
+        }
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        input[type="range"] {
+            accent-color: #10b981;
+        }
+    </style>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans antialiased selection:bg-emerald-500/30 selection:text-emerald-200 overflow-x-hidden">
+
+    <!-- Top Navigation Bar -->
+    <nav class="sticky top-0 z-50 backdrop-blur-md bg-slate-950/80 border-b border-slate-800/80">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+            <div class="flex items-center gap-3">
+                <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-emerald-500 to-cyan-500 flex items-center justify-center shadow-lg shadow-emerald-500/20">
+                    <svg class="w-5 h-5 text-slate-950" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M3 13h3l3-8 4 16 3-8h5"/>
+                    </svg>
+                </div>
+                <div>
+                    <span class="font-bold text-lg tracking-tight text-white">Static<span class="text-emerald-400">Core</span></span>
+                    <span class="hidden sm:inline-block ml-2 text-[10px] font-mono uppercase tracking-widest px-2 py-0.5 rounded-full bg-slate-800 text-cyan-400 border border-slate-700">v1.0 Firmware</span>
+                </div>
+            </div>
+            <div class="hidden md:flex items-center gap-6 text-sm font-medium text-slate-300">
+                <a href="#overview" class="hover:text-emerald-400 transition">Overview</a>
+                <a href="#simulator" class="hover:text-emerald-400 transition">Live Simulator</a>
+                <a href="#structures" class="hover:text-emerald-400 transition">Data Structures</a>
+                <a href="#compression" class="hover:text-emerald-400 transition">Compression &amp; RAM</a>
+                <a href="#benchmark" class="hover:text-emerald-400 transition">Benchmark</a>
+            </div>
+            <a href="#simulator" class="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm transition shadow-lg shadow-emerald-500/20">
+                Launch Simulator
+            </a>
+        </div>
+    </nav>
+
+    <!-- 1. Hero / Product Overview -->
+    <header id="overview" class="relative bg-grid border-b border-slate-800/80 overflow-hidden">
+        <div class="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-16 pb-20 lg:pt-24 lg:pb-28 text-center">
+            <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-mono mb-6">
+                <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+                ZERO MALLOC · ZERO NEW · ZERO STL · ATmega328P & ESP32 READY
+            </div>
+            <h1 class="text-4xl sm:text-6xl font-extrabold tracking-tight text-white max-w-4xl mx-auto leading-tight">
+                StaticCore <span class="text-transparent bg-clip-text bg-gradient-to-r from-emerald-400 to-cyan-400">Telemetry</span>
+            </h1>
+            <p class="mt-5 text-base sm:text-lg text-slate-400 max-w-2xl mx-auto leading-relaxed">
+                An ultra-low-memory Embedded Telemetry Processing &amp; Compression Framework engineered for severely constrained microcontrollers. All buffers, hash maps, deques, heaps, and 6-byte packed Huffman nodes are allocated statically at compile time.
+            </p>
+
+            <!-- Stat Badges -->
+            <div class="mt-10 grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 max-w-4xl mx-auto">
+                <div class="p-4 rounded-xl bg-slate-900/80 border border-slate-800 backdrop-blur">
+                    <div class="text-2xl font-mono font-bold text-emerald-400">0 B</div>
+                    <div class="text-xs text-slate-400 mt-1 uppercase tracking-wider font-medium">Heap Allocation</div>
+                </div>
+                <div class="p-4 rounded-xl bg-slate-900/80 border border-slate-800 backdrop-blur">
+                    <div class="text-2xl font-mono font-bold text-cyan-400">6 B</div>
+                    <div class="text-xs text-slate-400 mt-1 uppercase tracking-wider font-medium">Packed Huffman Node</div>
+                </div>
+                <div class="p-4 rounded-xl bg-slate-900/80 border border-slate-800 backdrop-blur">
+                    <div class="text-2xl font-mono font-bold text-emerald-400">O(1)</div>
+                    <div class="text-xs text-slate-400 mt-1 uppercase tracking-wider font-medium">Moving Avg &amp; Min/Max</div>
+                </div>
+                <div class="p-4 rounded-xl bg-slate-900/80 border border-slate-800 backdrop-blur">
+                    <div class="text-2xl font-mono font-bold text-cyan-400">3 B</div>
+                    <div class="text-xs text-slate-400 mt-1 uppercase tracking-wider font-medium">Delta Encoder State</div>
+                </div>
+            </div>
+
+            <div class="mt-10 flex flex-col sm:flex-row items-center justify-center gap-4">
+                <a href="#simulator" class="w-full sm:w-auto px-7 py-3.5 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-slate-950 font-bold text-sm transition shadow-lg shadow-emerald-500/25 flex items-center justify-center gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"/>
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+                    </svg>
+                    Try Live Telemetry Simulator
+                </a>
+                <a href="#structures" class="w-full sm:w-auto px-7 py-3.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-slate-200 font-semibold text-sm transition">
+                    Inspect Data Structures
+                </a>
+            </div>
+        </div>
+    </header>
+
+    <!-- 2. Interactive Live Telemetry Simulator (Sampler.hpp, SignalSource.hpp, SlidingWindow.hpp, MonotonicDeque.hpp) -->
+    <section id="simulator" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+        <div class="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8">
+            <div>
+                <div class="text-xs font-mono uppercase tracking-widest text-emerald-400 mb-2">Interactive Engine · Sampler.hpp &amp; SlidingWindow.hpp</div>
+                <h2 class="text-3xl font-bold text-white">Live Microcontroller Simulator</h2>
+                <p class="text-slate-400 mt-1 text-sm">Simulates fixed-rate multi-channel sampling via <code class="font-mono text-cyan-300">(tick &amp; ((1 &lt;&lt; periodShift) - 1)) == 0</code> with <code class="font-mono text-cyan-300">SignalSource</code> and <code class="font-mono text-cyan-300">MonotonicDeque</code>.</p>
+            </div>
+            <!-- Playback Controls -->
+            <div class="flex flex-wrap items-center gap-2">
+                <button id="btnPlayPause" class="px-4 py-2 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-sm flex items-center gap-2 transition">
+                    <span id="playIcon">❚❚</span> <span id="playText">Pause</span>
+                </button>
+                <button id="btnStep" class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-sm font-medium transition">
+                    Step +1
+                </button>
+                <button id="btnReset" class="px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-sm font-medium transition">
+                    Reset
+                </button>
+            </div>
+        </div>
+
+        <!-- Sampler Channel Status Flags Strip -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6" id="samplerStatusStrip">
+            <!-- Populated by JS -->
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <!-- Controls Panel -->
+            <div class="lg:col-span-4 space-y-5 bg-slate-900/70 border border-slate-800 rounded-2xl p-5">
+                <!-- Sensor Selector -->
+                <div>
+                    <label class="block text-xs font-mono uppercase tracking-wider text-slate-400 mb-2">Active Plot Channel (SensorHashMap ID)</label>
+                    <div class="grid grid-cols-3 gap-2">
+                        <button data-sensor="TEMP_01" class="sensor-btn px-2 py-2 rounded-lg text-xs font-semibold border transition bg-emerald-500/20 border-emerald-500/60 text-emerald-300">Temp (°C×10)</button>
+                        <button data-sensor="ACCL_02" class="sensor-btn px-2 py-2 rounded-lg text-xs font-semibold border transition bg-slate-800 border-slate-700 text-slate-300 hover:border-slate-500">Accel (mg)</button>
+                        <button data-sensor="VOLT_03" class="sensor-btn px-2 py-2 rounded-lg text-xs font-semibold border transition bg-slate-800 border-slate-700 text-slate-300 hover:border-slate-500">Volt (mV)</button>
+                    </div>
+                </div>
+
+                <!-- Signal Generator -->
+                <div>
+                    <label for="signalType" class="block text-xs font-mono uppercase tracking-wider text-slate-400 mb-2">SignalSource::Kind</label>
+                    <select id="signalType" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-2 text-sm text-slate-200 focus:outline-none focus:border-emerald-500">
+                        <option value="NOISY" selected>NOISY (Xorshift32 + spike ~1/64)</option>
+                        <option value="RAMP">RAMP (Linear Step)</option>
+                        <option value="SQUARE">SQUARE (Bit-Shifted Wave)</option>
+                        <option value="CONSTANT">CONSTANT (Baseline)</option>
+                        <option value="CSV">FROM_CSV (CsvReader)</option>
+                    </select>
+                </div>
+
+                <!-- CSV Input Box (Hidden unless CSV selected) -->
+                <div id="csvBox" class="hidden">
+                    <div class="flex items-center justify-between mb-1">
+                        <label class="block text-xs font-mono uppercase tracking-wider text-slate-400">CsvReader Input</label>
+                        <span id="csvBadLines" class="text-[10px] font-mono text-amber-400">badLines: 0</span>
+                    </div>
+                    <textarea id="csvInput" rows="4" class="w-full rounded-lg bg-slate-950 border border-slate-700 p-2 text-xs font-mono text-cyan-300 focus:outline-none focus:border-emerald-500" placeholder="tick,sensorId,value&#10;0,1,250&#10;1,1,252">tick,sensorId,value
+0,1,250
+1,1,252
+2,1,251
+3,1,310
+bad_line_here
+4,1,253
+5,1,254
+6,1,252
+7,1,195
+8,1,255
+9,1,256
+10,1,258
+11,1,257</textarea>
+                    <button id="btnLoadCsv" class="mt-2 w-full py-1.5 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-500/40 text-cyan-300 text-xs font-semibold transition">
+                        Parse &amp; Load CSV Stream
+                    </button>
+                </div>
+
+                <!-- Window Size Slider -->
+                <div>
+                    <div class="flex justify-between text-xs font-mono mb-1.5">
+                        <span class="text-slate-400 uppercase tracking-wider">Window Size (W)</span>
+                        <span id="windowSizeVal" class="text-emerald-400 font-bold">8 samples</span>
+                    </div>
+                    <input id="windowSizeSlider" type="range" min="4" max="32" step="1" value="8" class="w-full cursor-pointer">
+                </div>
+
+                <!-- Sample Rate Slider -->
+                <div>
+                    <div class="flex justify-between text-xs font-mono mb-1.5">
+                        <span class="text-slate-400 uppercase tracking-wider">Tick Rate</span>
+                        <span id="tickRateVal" class="text-cyan-400 font-bold">250 ms</span>
+                    </div>
+                    <input id="tickRateSlider" type="range" min="60" max="800" step="20" value="250" class="w-full cursor-pointer">
+                </div>
+
+                <!-- Threshold Alarms -->
+                <div class="pt-3 border-t border-slate-800">
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs font-mono uppercase tracking-wider text-slate-400">Threshold Alarms</span>
+                        <span id="alarmBadge" class="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">NORMAL</span>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-[11px] text-slate-500 mb-1">lowThreshold</label>
+                            <input id="lowThresh" type="number" value="225" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-sm font-mono text-slate-200">
+                        </div>
+                        <div>
+                            <label class="block text-[11px] text-slate-500 mb-1">highThreshold</label>
+                            <input id="highThresh" type="number" value="285" class="w-full rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-sm font-mono text-slate-200">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Live Canvas & Stats -->
+            <div class="lg:col-span-8 flex flex-col gap-4">
+                <!-- Chart Container -->
+                <div class="bg-slate-900/70 border border-slate-800 rounded-2xl p-4 sm:p-5 flex-1 flex flex-col min-h-[340px]">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-3 text-xs font-mono">
+                        <div class="flex flex-wrap items-center gap-3">
+                            <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-slate-400 inline-block"></span> Raw</span>
+                            <span class="flex items-center gap-1.5"><span class="w-3 h-0.5 bg-emerald-400 inline-block"></span> Moving Avg O(1)</span>
+                            <span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-cyan-500/20 border border-cyan-500/40 inline-block"></span> MonotonicDeque Min/Max</span>
+                            <span class="flex items-center gap-1.5"><span class="w-2 h-2 rounded-full bg-rose-500 inline-block"></span> Alarm</span>
+                        </div>
+                        <span id="tickCounter" class="text-slate-500">Tick: 0</span>
+                    </div>
+                    <div class="relative flex-1 min-h-[260px] w-full">
+                        <canvas id="telemetryCanvas"></canvas>
+                    </div>
+                </div>
+
+                <!-- Live Channel Readout Cards -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                    <div class="p-3.5 rounded-xl bg-slate-900/70 border border-slate-800">
+                        <div class="text-[11px] font-mono text-slate-400">Latest Raw</div>
+                        <div id="statRaw" class="text-xl font-mono font-bold text-white mt-0.5">--</div>
+                    </div>
+                    <div class="p-3.5 rounded-xl bg-slate-900/70 border border-slate-800">
+                        <div class="text-[11px] font-mono text-slate-400">Moving Avg O(1)</div>
+                        <div id="statAvg" class="text-xl font-mono font-bold text-emerald-400 mt-0.5">--</div>
+                    </div>
+                    <div class="p-3.5 rounded-xl bg-slate-900/70 border border-slate-800">
+                        <div class="text-[11px] font-mono text-slate-400">Deque Min / Max</div>
+                        <div id="statMinMax" class="text-lg font-mono font-bold text-cyan-400 mt-0.5">-- / --</div>
+                    </div>
+                    <div class="p-3.5 rounded-xl bg-slate-900/70 border border-slate-800">
+                        <div class="text-[11px] font-mono text-slate-400">Total Alarms</div>
+                        <div id="statAlarms" class="text-xl font-mono font-bold text-rose-400 mt-0.5">0</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 3. Interactive Data Structures Lab (CircularBuffer.hpp, Queue.hpp, HashMap.hpp) -->
+    <section id="structures" class="bg-slate-900/30 border-y border-slate-800/80 py-16">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="mb-10">
+                <div class="text-xs font-mono uppercase tracking-widest text-emerald-400 mb-2">Zero-STL Visualizers</div>
+                <h2 class="text-3xl font-bold text-white">CircularBuffer, Packet Queue &amp; SensorHashMap</h2>
+                <p class="text-slate-400 mt-1 text-sm">Interact directly with your static C++ containers: ring buffer overflow policies, FIFO radio transmit queue, and 11-slot DJB2 linear-probing hash table.</p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                <!-- CircularBuffer.hpp Interactive Visualizer -->
+                <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-6">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                        <div>
+                            <h3 class="text-lg font-bold text-white">CircularBuffer&lt;short, 8&gt;</h3>
+                            <p class="text-xs font-mono text-slate-400">head_ = <span id="rbHead" class="text-emerald-400">0</span> · count_ = <span id="rbCount" class="text-cyan-400">0</span> / 8</p>
+                        </div>
+                        <select id="rbPolicy" class="rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs font-mono text-emerald-300">
+                            <option value="OVERWRITE_OLDEST">OVERWRITE_OLDEST</option>
+                            <option value="DROP_NEWEST">DROP_NEWEST</option>
+                        </select>
+                    </div>
+                    <div id="rbSlots" class="grid grid-cols-4 sm:grid-cols-8 gap-2 mb-4">
+                        <!-- 8 ring buffer slots populated by JS -->
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <input id="rbPushVal" type="number" value="265" class="w-24 rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs font-mono text-white">
+                        <button id="btnRbPush" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold transition">push()</button>
+                        <button id="btnRbPop" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold transition">pop()</button>
+                        <button id="btnRbClear" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-400 text-xs transition">clear()</button>
+                        <span id="rbMsg" class="text-xs font-mono text-slate-400 ml-auto">Ready</span>
+                    </div>
+                </div>
+
+                <!-- Queue.hpp Outgoing Packet Queue -->
+                <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-6">
+                    <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+                        <div>
+                            <h3 class="text-lg font-bold text-white">Queue&lt;Packet, 8&gt; (TX Radio Link)</h3>
+                            <p class="text-xs font-mono text-slate-400">Policy: <span class="text-amber-400">DROP_NEWEST</span> · Sent: <span id="txSent" class="text-emerald-400">0</span> · Dropped: <span id="txDropped" class="text-rose-400">0</span></p>
+                        </div>
+                        <div class="flex items-center gap-2 text-xs font-mono">
+                            <span class="text-slate-400">BW:</span>
+                            <input id="txBw" type="range" min="1" max="3" step="1" value="1" class="w-16">
+                            <span id="txBwVal" class="text-cyan-400">1 pkt/tick</span>
+                        </div>
+                    </div>
+                    <div id="txSlots" class="flex items-center gap-2 overflow-x-auto pb-2 mb-4 min-h-[56px]">
+                        <!-- Populated by JS -->
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <button id="btnTxEnqueue" class="px-3 py-1.5 rounded-lg bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-xs font-semibold transition">enqueue() Packet</button>
+                        <button id="btnTxFlush" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-semibold transition">Transmit (Dequeue BW)</button>
+                        <span id="txMsg" class="text-xs font-mono text-slate-400 ml-auto">Queue idle</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- HashMap.hpp 11-Slot Live Inspector -->
+            <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-6">
+                <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
+                    <div>
+                        <h3 class="text-lg font-bold text-white">SensorHashMap Inspector (capacity = 11, DJB2 + Linear Probing)</h3>
+                        <p class="text-xs font-mono text-slate-400">Tracks <code class="text-cyan-300">empty (0)</code>, <code class="text-emerald-300">occupied (1)</code>, and <code class="text-rose-300">deleted (2)</code> tombstone slots with live mean/min/max/alarmActive.</p>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <input id="hmNewId" type="text" maxlength="19" placeholder="Sensor ID (e.g. HUM_04)" class="w-40 rounded-lg bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs font-mono text-white">
+                        <input id="hmNewLow" type="number" value="20" placeholder="Low" class="w-16 rounded-lg bg-slate-950 border border-slate-700 px-2 py-1.5 text-xs font-mono text-white">
+                        <input id="hmNewHigh" type="number" value="80" placeholder="High" class="w-16 rounded-lg bg-slate-950 border border-slate-700 px-2 py-1.5 text-xs font-mono text-white">
+                        <button id="btnHmAdd" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-semibold transition">addSensor()</button>
+                    </div>
+                </div>
+                <div id="hmGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6 gap-2.5">
+                    <!-- 11 slots populated by JS -->
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 4. Compression & Static RAM Footprint Dashboard (DeltaEncoder.cpp, HuffmanTree.hpp, TelemetryCompressor.hpp, main.cpp) -->
+    <section id="compression" class="bg-slate-900/40 border-b border-slate-800/80 py-16">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="mb-10">
+                <div class="text-xs font-mono uppercase tracking-widest text-cyan-400 mb-2">DeltaEncoder.cpp · HuffmanTree.hpp · TelemetryCompressor.hpp</div>
+                <h2 class="text-3xl font-bold text-white">Delta + Huffman Compression &amp; Static RAM</h2>
+                <p class="text-slate-400 mt-1 text-sm">Executing differential encoding (3 B state) and 6-byte packed Huffman node bit-length calculation on the active sample window.</p>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <!-- Compression Metrics -->
+                <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-6 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-6">
+                            <h3 class="font-semibold text-white text-lg">Live Compression Report</h3>
+                            <span id="compRatioBadge" class="px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-400 font-mono text-sm font-bold">1.00× Ratio</span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-4 mb-6">
+                            <div class="p-4 rounded-xl bg-slate-950 border border-slate-800">
+                                <div class="text-xs font-mono text-slate-400">Raw Size (int16_t)</div>
+                                <div id="compRawBytes" class="text-2xl font-mono font-bold text-white mt-1">0 B</div>
+                                <div id="compSampleCount" class="text-[11px] font-mono text-slate-500 mt-0.5">0 samples</div>
+                            </div>
+                            <div class="p-4 rounded-xl bg-slate-950 border border-slate-800">
+                                <div class="text-xs font-mono text-slate-400">Compressed Size</div>
+                                <div id="compOutBytes" class="text-2xl font-mono font-bold text-emerald-400 mt-1">0 B</div>
+                                <div id="compOutBits" class="text-[11px] font-mono text-slate-500 mt-0.5">0 bits</div>
+                            </div>
+                        </div>
+                        <!-- Visual Savings Bar -->
+                        <div class="space-y-2 mb-6">
+                            <div class="flex justify-between text-xs font-mono">
+                                <span class="text-slate-400">Bandwidth Savings</span>
+                                <span id="compSavingsPct" class="text-cyan-400 font-semibold">0% saved</span>
+                            </div>
+                            <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden">
+                                <div id="compSavingsBar" class="h-full bg-gradient-to-r from-emerald-500 to-cyan-400 transition-all duration-300" style="width: 0%"></div>
+                            </div>
+                        </div>
+                        <!-- Side-by-side Raw -> Delta Stream Viewer (main.cpp choice 4) -->
+                        <div class="p-3 rounded-xl bg-slate-950 border border-slate-800">
+                            <div class="text-[11px] font-mono text-slate-400 mb-2">DeltaEncoder Stream (Last 10 Raw → Δ)</div>
+                            <div id="deltaStream" class="flex flex-wrap gap-1.5 text-[11px] font-mono">
+                                <!-- Populated by JS -->
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="pt-4 mt-4 border-t border-slate-800 flex items-center justify-between text-xs font-mono text-slate-400">
+                        <span>Unique Delta Symbols: <strong id="compUnique" class="text-white">0</strong></span>
+                        <span>Max Pool Limit: <strong class="text-cyan-400">64 symbols / 128 nodes</strong></span>
+                    </div>
+                </div>
+
+                <!-- Static RAM Footprint Breakdown -->
+                <div class="bg-slate-900/80 border border-slate-800 rounded-2xl p-6">
+                    <div class="flex items-center justify-between mb-5">
+                        <h3 class="font-semibold text-white text-lg">Static RAM Footprint</h3>
+                        <span class="text-xs font-mono text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-md border border-emerald-500/30">Total: ~1,394 B</span>
+                    </div>
+                    <div class="space-y-4 text-xs font-mono">
+                        <div>
+                            <div class="flex justify-between mb-1">
+                                <span class="text-slate-300">HuffmanNode Pool (128 × 6 B packed)</span>
+                                <span class="text-cyan-400 font-semibold">768 B (55.1%)</span>
+                            </div>
+                            <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+                                <div class="h-full bg-cyan-500 rounded-full" style="width: 55.1%"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between mb-1">
+                                <span class="text-slate-300">SensorHashMap (11 fixed slots)</span>
+                                <span class="text-emerald-400 font-semibold">~462 B (33.1%)</span>
+                            </div>
+                            <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+                                <div class="h-full bg-emerald-500 rounded-full" style="width: 33.1%"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between mb-1">
+                                <span class="text-slate-300">CircularBuffer &amp; Packet Queue (32 × 2 B)</span>
+                                <span class="text-indigo-400 font-semibold">96 B (6.9%)</span>
+                            </div>
+                            <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+                                <div class="h-full bg-indigo-400 rounded-full" style="width: 6.9%"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between mb-1">
+                                <span class="text-slate-300">HuffmanMinHeap (64 B index + 1 B size)</span>
+                                <span class="text-amber-400 font-semibold">65 B (4.7%)</span>
+                            </div>
+                            <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+                                <div class="h-full bg-amber-400 rounded-full" style="width: 4.7%"></div>
+                            </div>
+                        </div>
+                        <div>
+                            <div class="flex justify-between mb-1">
+                                <span class="text-slate-300">DeltaEncoder (lastValue 2 B + isFirstSample 1 B)</span>
+                                <span class="text-emerald-300 font-semibold">3 B (0.2%)</span>
+                            </div>
+                            <div class="w-full h-2.5 bg-slate-800 rounded-full overflow-hidden">
+                                <div class="h-full bg-emerald-300 rounded-full" style="width: 1.5%"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- 5. Team & Module Breakdown (README.md) -->
+    <section id="architecture" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-16">
+        <div class="text-center max-w-2xl mx-auto mb-12">
+            <div class="text-xs font-mono uppercase tracking-widest text-emerald-400 mb-2">README.md · CSCE2200 Architecture</div>
+            <h2 class="text-3xl font-bold text-white">5-Member Zero-STL Module Breakdown</h2>
+            <p class="text-slate-400 mt-2 text-sm">Every component eliminates 64-bit pointers, dynamic memory, and STL overhead for deterministic ATmega328P / ESP32 execution.</p>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+            <div class="p-6 rounded-2xl bg-slate-900/70 border border-slate-800 hover:border-emerald-500/40 transition">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="text-xs font-mono font-bold text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded">Member 1</span>
+                    <span class="text-[11px] font-mono text-slate-400">O(1) Push/Pop</span>
+                </div>
+                <h3 class="text-lg font-bold text-white mb-1">Buffer, Queue &amp; Sampler</h3>
+                <p class="text-xs font-mono text-cyan-300 mb-2">CircularBuffer.hpp · Queue.hpp · Sampler.hpp · SignalSource.hpp</p>
+                <p class="text-sm text-slate-400">Static ring buffer with <code class="font-mono text-emerald-300">OVERWRITE_OLDEST</code> / <code class="font-mono text-emerald-300">DROP_NEWEST</code>, FIFO packet queue, bitwise-masked sampler, and Xorshift32/CSV signal sources.</p>
+            </div>
+            <div class="p-6 rounded-2xl bg-slate-900/70 border border-slate-800 hover:border-cyan-500/40 transition">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="text-xs font-mono font-bold text-cyan-400 bg-cyan-500/10 px-2.5 py-1 rounded">Member 2</span>
+                    <span class="text-[11px] font-mono text-slate-400">O(1) Amortized</span>
+                </div>
+                <h3 class="text-lg font-bold text-white mb-1">Monotonic Deque &amp; Window</h3>
+                <p class="text-xs font-mono text-cyan-300 mb-2">Deque.hpp · MonotonicDeque.hpp · SlidingWindow.hpp</p>
+                <p class="text-sm text-slate-400">Fixed-capacity dual deques (<code class="font-mono text-emerald-300">maxQueue</code>/<code class="font-mono text-emerald-300">minQueue</code>) with entry ID eviction paired with an O(1) running-sum moving average.</p>
+            </div>
+            <div class="p-6 rounded-2xl bg-slate-900/70 border border-slate-800 hover:border-amber-500/40 transition">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="text-xs font-mono font-bold text-amber-400 bg-amber-500/10 px-2.5 py-1 rounded">Member 3</span>
+                    <span class="text-[11px] font-mono text-slate-400">O(log w)</span>
+                </div>
+                <h3 class="text-lg font-bold text-white mb-1">Min-Max Heap Scope</h3>
+                <p class="text-xs font-mono text-cyan-300 mb-2">MinMaxHeap.hpp (README Scope)</p>
+                <p class="text-sm text-slate-400">Double-ended priority queue designed for static RAM spike filtering without dynamic allocation or STL priority queues.</p>
+            </div>
+            <div class="p-6 rounded-2xl bg-slate-900/70 border border-slate-800 hover:border-emerald-500/40 transition">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="text-xs font-mono font-bold text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded">Member 4</span>
+                    <span class="text-[11px] font-mono text-slate-400">Open Addressing</span>
+                </div>
+                <h3 class="text-lg font-bold text-white mb-1">Static SensorHashMap</h3>
+                <p class="text-xs font-mono text-cyan-300 mb-2">HashMap.hpp</p>
+                <p class="text-sm text-slate-400">11-slot table with DJB2 hashing, linear probing, tombstones, per-sensor min/max/mean stats, and low/high threshold alarm detection.</p>
+            </div>
+            <div class="p-6 rounded-2xl bg-slate-900/70 border border-slate-800 hover:border-cyan-500/40 transition">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="text-xs font-mono font-bold text-cyan-400 bg-cyan-500/10 px-2.5 py-1 rounded">Member 5</span>
+                    <span class="text-[11px] font-mono text-slate-400">6 B / Node</span>
+                </div>
+                <h3 class="text-lg font-bold text-white mb-1">Delta &amp; Huffman Compressor</h3>
+                <p class="text-xs font-mono text-cyan-300 mb-2">DeltaEncoder.cpp · HuffmanTree.hpp · TelemetryCompressor.hpp</p>
+                <p class="text-sm text-slate-400">3-byte differential encoder and 128-node static Huffman pool packed to 6 bytes per node using <code class="font-mono text-emerald-300">uint8_t</code> indices.</p>
+            </div>
+            <div class="p-6 rounded-2xl bg-slate-900/70 border border-slate-800 hover:border-indigo-500/40 transition">
+                <div class="flex items-center justify-between mb-3">
+                    <span class="text-xs font-mono font-bold text-indigo-400 bg-indigo-500/10 px-2.5 py-1 rounded">CLI Entry</span>
+                    <span class="text-[11px] font-mono text-slate-400">main.cpp</span>
+                </div>
+                <h3 class="text-lg font-bold text-white mb-1">Telemetry Compression CLI</h3>
+                <p class="text-xs font-mono text-cyan-300 mb-2">main.cpp</p>
+                <p class="text-sm text-slate-400">Interactive driver for loading CSV telemetry, generating simulated temperature streams, running Delta + Huffman compression, and printing Raw → Delta tables.</p>
+            </div>
+        </div>
+    </section>
+
+    <!-- 6. Performance Benchmark (Challenge Section) -->
+            // Application State
+            let activeSensorKey = 'TEMP_01';
+            let windowSize = 8;
+            let tickRate = 250;
+            let isPlaying = true;
+            let timerId = null;
+            let tick = 0;
+            let totalAlarms = 0;
+            let rng = new Xorshift32(2463534242);
+            let csvData = [];
+            let csvIndex = 0;
+            let csvBadLines = 0;
+
+            const MAX_HISTORY = 64;
+            let history = []; // { tick, raw, avg, min, max, alarm }
+
+            // Sampler.hpp multi-channel state
+            const CHANNELS = [
+                { key: 'TEMP_01', id: 1, name: 'TEMP_01', shift: 0, flags: 1, last: 250 },
+                { key: 'ACCL_02', id: 2, name: 'ACCL_02', shift: 1, flags: 1, last: 1000 },
+                { key: 'VOLT_03', id: 3, name: 'VOLT_03', shift: 2, flags: 1, last: 3300 }
+            ];
+
+            // CircularBuffer.hpp interactive state (N = 8)
+            const RB_CAP = 8;
+            let rbData = new Array(RB_CAP).fill(null);
+            let rbHead = 0;
+            let rbCount = 0;
+
+            // Queue.hpp interactive state (N = 8, DROP_NEWEST)
+            const TX_CAP = 8;
+            let txQueue = [];
+            let txSeq = 1;
+            let txSent = 0;
+            let txDropped = 0;
+
+            // HashMap.hpp (capacity = 11)
+            const HM_CAP = 11;
+            let hmTable = Array.from({ length: HM_CAP }, () => ({
+                state: 0, // 0=empty, 1=occupied, 2=deleted
+                id: '',
+                stats: { sampleCount: 0, sum: 0, minimum: 0, maximum: 0, lowThreshold: 0, highThreshold: 0, alarmActive: false }
+            }));
+
+            function djb2Hash(id) {
+                let value = 5381n;
+                for (let i = 0; i < id.length; i++) {
+                    value = (value * 33n + BigInt(id.charCodeAt(i))) & 0xFFFFFFFFn;
+                }
+                return Number(value % BigInt(HM_CAP));
+            }
+
+            function hmFindIndex(id) {
+                if (!id) return -1;
+                const start = djb2Hash(id);
+                for (let step = 0; step < HM_CAP; step++) {
+                    const idx = (start + step) % HM_CAP;
+                    if (hmTable[idx].state === 0) return -1;
+                    if (hmTable[idx].state === 1 && hmTable[idx].id === id) return idx;
+                }
+                return -1;
+            }
+
+            function hmAddSensor(id, low, high) {
+                if (!id || id.length >= 20 || low > high) return false;
+                if (hmFindIndex(id) !== -1) return false;
+                const start = djb2Hash(id);
+                for (let step = 0; step < HM_CAP; step++) {
+                    const idx = (start + step) % HM_CAP;
+                    if (hmTable[idx].state !== 1) {
+                        hmTable[idx] = {
+                            state: 1,
+                            id,
+                            stats: { sampleCount: 0, sum: 0, minimum: 0, maximum: 0, lowThreshold: low, highThreshold: high, alarmActive: false }
+                        };
+                        return true;
+                    }
+                }
+                return false;
+            }
+
+            function hmAddReading(id, val) {
+                const idx = hmFindIndex(id);
+                if (idx === -1) return false;
+                const st = hmTable[idx].stats;
+                if (st.sampleCount === 0) {
+                    st.minimum = val;
+                    st.maximum = val;
+                } else {
+                    if (val < st.minimum) st.minimum = val;
+                    if (val > st.maximum) st.maximum = val;
+                }
+                st.sampleCount++;
+                st.sum += val;
+                st.alarmActive = (val < st.lowThreshold || val > st.highThreshold);
+                return st.alarmActive;
+            }
+
+            function renderSamplerStrip() {
+                const el = document.getElementById('samplerStatusStrip');
+                if (!el) return;
+                el.innerHTML = CHANNELS.map(ch => {
+                    const period = 1 << ch.shift;
+                    const active = (ch.flags & 1) !== 0;
+                    const done = (ch.flags & 2) !== 0;
+                    const ovf = (ch.flags & 4) !== 0;
+                    return `<div class="p-3.5 rounded-xl bg-slate-900/70 border border-slate-800 flex items-center justify-between">
+                        <div>
+                            <div class="text-xs font-mono font-bold text-white">${ch.name} <span class="text-slate-500">id:${ch.id}</span></div>
+                            <div class="text-[11px] font-mono text-slate-400">every 2^${ch.shift}=${period} ticks · last: <span class="text-cyan-400">${ch.last}</span></div>
+                        </div>
+                        <div class="flex flex-col items-end gap-1 text-[10px] font-mono">
+                            <span class="px-1.5 py-0.5 rounded bg-slate-950 border border-slate-700 text-emerald-400">0x${ch.flags.toString(16).padStart(2, '0')}</span>
+                            <div class="flex gap-1">
+                                ${active ? '<span class="text-emerald-400">ACT</span>' : ''}
+                                ${done ? '<span class="text-amber-400">DONE</span>' : ''}
+                                ${ovf ? '<span class="text-rose-400">OVF</span>' : ''}
+                            </div>
+                        </div>
+                    </div>`;
+                }).join('');
+            }
+
+            function renderRingBuffer() {
+                const slots = document.getElementById('rbSlots');
+                if (!slots) return;
+                document.getElementById('rbHead').textContent = rbHead;
+                document.getElementById('rbCount').textContent = rbCount;
+                const tail = (rbHead + rbCount) % RB_CAP;
+                let html = '';
+                for (let i = 0; i < RB_CAP; i++) {
+                    const isHead = (i === rbHead && rbCount > 0);
+                    const isTail = (i === tail && rbCount < RB_CAP);
+                    const val = rbData[i];
+                    html += `<div class="p-2 rounded-lg border text-center font-mono text-xs ${val !== null ? 'bg-slate-800 border-emerald-500/40 text-white' : 'bg-slate-950 border-slate-800 text-slate-600'}">
+                        <div class="text-[9px] text-slate-500">[${i}]${isHead ? ' H' : ''}${isTail ? ' T' : ''}</div>
+                        <div class="font-bold mt-0.5">${val !== null ? val : '--'}</div>
+                    </div>`;
+                }
+                slots.innerHTML = html;
+            }
+
+            function renderTxQueue() {
+                const el = document.getElementById('txSlots');
+                if (!el) return;
+                document.getElementById('txSent').textContent = txSent;
+                document.getElementById('txDropped').textContent = txDropped;
+                if (txQueue.length === 0) {
+                    el.innerHTML = '<div class="text-xs font-mono text-slate-500 py-2">Queue empty — waiting for telemetry packets</div>';
+                    return;
+                }
+                el.innerHTML = txQueue.map((p, i) => `<div class="shrink-0 px-3 py-2 rounded-lg border font-mono text-xs ${i === 0 ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200' : 'bg-slate-950 border-slate-700 text-slate-300'}">
+                    #${p.seq} <span class="text-slate-500">${p.val}</span>
+                </div>`).join('');
+            }
+
+            function renderHashMap() {
+                const grid = document.getElementById('hmGrid');
+                if (!grid) return;
+                grid.innerHTML = hmTable.map((slot, idx) => {
+                    if (slot.state === 0) {
+                        return `<div class="p-2.5 rounded-xl bg-slate-950/60 border border-slate-800/80 font-mono text-[11px] text-slate-600">
+                            <div>[${idx}] EMPTY</div>
+                        </div>`;
+                    }
+                    if (slot.state === 2) {
+                        return `<div class="p-2.5 rounded-xl bg-rose-950/20 border border-rose-800/40 font-mono text-[11px] text-rose-400">
+                            <div>[${idx}] DELETED</div>
+                            <div class="text-[10px] text-slate-500">tombstone</div>
+                        </div>`;
+                    }
+                    const st = slot.stats;
+                    const mean = st.sampleCount === 0 ? 0 : st.sum / st.sampleCount;
+                    return `<div class="p-2.5 rounded-xl bg-slate-950 border ${st.alarmActive ? 'border-rose-500/70' : 'border-emerald-500/40'} font-mono text-[11px]">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="font-bold text-white">[${idx}] ${slot.id}</span>
+                            <button onclick="window.__removeHmSensor('${slot.id}')" class="text-[10px] text-slate-500 hover:text-rose-400">×</button>
+                        </div>
+                        <div class="text-slate-400">n=${st.sampleCount} · μ=${mean.toFixed(1)}</div>
+                        <div class="text-slate-500">[${st.minimum}, ${st.maximum}]</div>
+                        <div class="mt-1 ${st.alarmActive ? 'text-rose-400 font-bold' : 'text-emerald-400'}">${st.alarmActive ? 'ALARM' : 'OK'}</div>
+                    </div>`;
+                }).join('');
+            }
+
+            window.__removeHmSensor = function(id) {
+                const idx = hmFindIndex(id);
+                if (idx !== -1) {
+                    hmTable[idx].state = 2; // deleted tombstone
+                    renderHashMap();
+                }
+            };
+
+            // Parse CSV text matching CsvReader in SignalSource.hpp
+            function parseCSV() {
+                const lines = csvInputEl.value.split(/\r?\n/);
+                csvData = [];
+                csvBadLines = 0;
+                for (let line of lines) {
+                    const trimmed = line.trim();
+                    if (!trimmed || /^[a-zA-Z]/.test(trimmed)) {
+                        if (trimmed && !/^tick/i.test(trimmed)) csvBadLines++;
+                        continue;
+                    }
+                    const parts = trimmed.split(',');
+                    if (parts.length === 3) {
+                        const t = parseInt(parts[0], 10);
+                        const sid = parseInt(parts[1], 10);
+                        const val = parseInt(parts[2], 10);
+                        if (!isNaN(t) && !isNaN(sid) && !isNaN(val)) {
+                            csvData.push(val);
+                            continue;
+                        }
+                    }
+                    csvBadLines++;
+                }
+                csvIndex = 0;
+                const badge = document.getElementById('csvBadLines');
+                if (badge) badge.textContent = `badLines: ${csvBadLines}`;
+            }
+            // Recompute sliding window metrics (Moving Avg, Min/Max)
+            function computeMetrics() {
+                for (let i = 0; i < history.length; i++) {
+                    const start = Math.max(0, i - windowSize + 1);
+                    let sum = 0;
+                    let mn = Infinity;
+                    let mx = -Infinity;
+                    let cnt = 0;
+                    for (let j = start; j <= i; j++) {
+                        const val = history[j].raw;
+                        sum += val;
+                        if (val < mn) mn = val;
+                        if (val > mx) mx = val;
+                        cnt++;
+                    }
+                    history[i].avg = sum / cnt;
+                    history[i].min = mn;
+                    history[i].max = mx;
+                }
+            }
+
+            // Delta Encoding + Huffman Coding bit-length calculation
+            function runCompression() {
+                if (history.length === 0) return;
+                const samples = history.map(h => Math.round(h.raw));
+                const deltas = [];
+                for (let i = 0; i < samples.length; i++) {
+                    deltas.push(i === 0 ? samples[i] : samples[i] - samples[i - 1]);
+                }
+
+                // Render last 10 Raw -> Delta pairs
+                const dsEl = document.getElementById('deltaStream');
+                if (dsEl) {
+                    const start = Math.max(0, samples.length - 10);
+                    dsEl.innerHTML = samples.slice(start).map((s, idx) => {
+                        const d = deltas[start + idx];
+                        const sign = d > 0 ? `+${d}` : `${d}`;
+                        return `<span class="px-2 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-300">${s}<span class="text-slate-500">→</span><span class="text-emerald-400">${sign}</span></span>`;
+                    }).join('');
+                }
+                csvIndex = 0;
+            }
+
+            // Generate next sample matching SignalSource.hpp
+            function generateSample() {
+                const s = SENSORS[activeSensorKey];
+                const type = signalTypeEl.value;
+                if (type === 'CONSTANT') return s.base;
+                if (type === 'RAMP') return s.base + ((tick % 40) - 20) * s.step;
+                if (type === 'SQUARE') return ((tick >> 3) & 1) ? s.sqHigh : s.sqLow;
+                if (type === 'CSV') {
+                    if (csvData.length === 0) parseCSV();
+                    if (csvData.length === 0) return s.base;
+                    const v = csvData[csvIndex % csvData.length];
+                    csvIndex++;
+                    return v;
+                }
+                // NOISY + Spikes
+                const r = rng.next();
+                const mask = (1 << s.noiseBits) - 1;
+                const noise = (r & mask) - (mask >> 1);
+                let v = s.base + noise;
+                if (((r >>> 24) & 31) === 0) v += s.spike;
+                return v;
+            }
+
+            // Recompute sliding window metrics (Moving Avg, Min/Max, Median)
+            function computeMetrics() {
+                for (let i = 0; i < history.length; i++) {
+                    const start = Math.max(0, i - windowSize + 1);
+                    const win = [];
+                    let sum = 0;
+                    let mn = Infinity;
+                    let mx = -Infinity;
+                    for (let j = start; j <= i; j++) {
+                        const val = history[j].raw;
+                        win.push(val);
+                        sum += val;
+                        if (val < mn) mn = val;
+                        if (val > mx) mx = val;
+                    }
+                    win.sort((a, b) => a - b);
+                    const mid = Math.floor(win.length / 2);
+                    const med = (win.length % 2 === 1) ? win[mid] : (win[mid - 1] + win[mid]) / 2;
+
+                    history[i].avg = sum / win.length;
+                    history[i].min = mn;
+                    history[i].max = mx;
+                    history[i].median = med;
+                }
+            }
+
+            // Delta Encoding + Huffman Coding bit-length calculation
+            function runCompression() {
+                if (history.length === 0) return;
+                const samples = history.map(h => Math.round(h.raw));
+                const deltas = [];
+                for (let i = 0; i < samples.length; i++) {
+                    deltas.push(i === 0 ? samples[i] : samples[i] - samples[i - 1]);
+                }
+
+                const freqMap = new Map();
+                for (const d of deltas) {
+                    freqMap.set(d, (freqMap.get(d) || 0) + 1);
+                }
+
+                const nodes = [];
+                for (const [sym, freq] of freqMap.entries()) {
+                    nodes.push({ sym, freq, left: null, right: null });
+                }
+
+                let totalBits = 0;
+                if (nodes.length === 1) {
+                    totalBits = nodes[0].freq * 1;
+                } else {
+                    while (nodes.length > 1) {
+                        nodes.sort((a, b) => a.freq - b.freq);
+                        const left = nodes.shift();
+                        const right = nodes.shift();
+                        nodes.push({ sym: null, freq: left.freq + right.freq, left, right });
+                    }
+                    function walk(node, depth) {
+                        if (!node) return;
+                        if (!node.left && !node.right) {
+                            totalBits += depth * node.freq;
+                            return;
+                        }
+                        walk(node.left, depth + 1);
+                        walk(node.right, depth + 1);
+                    }
+                    walk(nodes[0], 0);
+                }
+
+                const rawBytes = samples.length * 2; // int16_t
+                const compressedBytes = Math.max(1, Math.ceil(totalBits / 8));
+                const ratio = rawBytes / compressedBytes;
+                const savings = Math.max(0, ((rawBytes - compressedBytes) / rawBytes) * 100);
+
+                document.getElementById('compRawBytes').textContent = `${rawBytes} B`;
+                document.getElementById('compSampleCount').textContent = `${samples.length} samples`;
+                document.getElementById('compOutBytes').textContent = `${compressedBytes} B`;
+                document.getElementById('compOutBits').textContent = `${totalBits} bits`;
+                document.getElementById('compRatioBadge').textContent = `${ratio.toFixed(2)}× Ratio`;
+                document.getElementById('compUnique').textContent = freqMap.size;
+                document.getElementById('compSavingsPct').textContent = `${savings.toFixed(1)}% saved`;
+                document.getElementById('compSavingsBar').style.width = `${Math.min(100, savings)}%`;
+            }
+
+            // Advance simulator by 1 tick
+            function stepSimulation() {
+                // Simulate Sampler.hpp bitwise masking across all 3 channels
+                CHANNELS.forEach(ch => {
+                    const mask = (1 << ch.shift) - 1;
+                    if ((tick & mask) === 0) {
+                        const s = SENSORS[ch.key];
+                        const val = (ch.key === activeSensorKey) ? generateSample() : s.base + (((rng.next() & 31) - 16));
+                        ch.last = val;
+                        hmAddReading(ch.name, val);
+                    }
+                });
+
+                const raw = CHANNELS.find(c => c.key === activeSensorKey).last;
+                const low = parseFloat(lowThreshEl.value);
+                const high = parseFloat(highThreshEl.value);
+                const alarm = raw < low || raw > high;
+                if (alarm) totalAlarms++;
+
+                history.push({ tick, raw, avg: raw, min: raw, max: raw, alarm });
+                if (history.length > MAX_HISTORY) history.shift();
+                tick++;
+
+                computeMetrics();
+                updateReadouts();
+                renderSamplerStrip();
+                renderHashMap();
+                runCompression();
+                drawTelemetryChart();
+            }
+
+            function updateReadouts() {
+                document.getElementById('tickCounter').textContent = `Tick: ${tick}`;
+                if (history.length === 0) return;
+                const latest = history[history.length - 1];
+                document.getElementById('statRaw').textContent = latest.raw.toFixed(0);
+                document.getElementById('statAvg').textContent = latest.avg.toFixed(1);
+                document.getElementById('statMinMax').textContent = `${latest.min} / ${latest.max}`;
+                document.getElementById('statAlarms').textContent = totalAlarms;
+
+                if (latest.alarm) {
+                    alarmBadge.textContent = 'ALARM ACTIVE';
+                    alarmBadge.className = 'text-[10px] font-mono px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-400 border border-rose-500/50 animate-pulse';
+                } else {
+                    alarmBadge.textContent = 'NORMAL';
+                    alarmBadge.className = 'text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/30';
+                }
+            }
+
+            // Responsive Canvas sizing helper
+            function resizeCanvas(c) {
+                const dpr = window.devicePixelRatio || 1;
+                const rect = c.parentElement.getBoundingClientRect();
+                c.width = rect.width * dpr;
+                c.height = rect.height * dpr;
+                const context = c.getContext('2d');
+                context.setTransform(dpr, 0, 0, dpr, 0, 0);
+                return { w: rect.width, h: rect.height };
+            }
+
+            // Draw Live Telemetry Chart
+            function drawTelemetryChart() {
+                const { w, h } = resizeCanvas(canvas);
+                ctx.clearRect(0, 0, w, h);
+                if (history.length < 2) return;
+
+                const pad = { top: 16, right: 16, bottom: 24, left: 48 };
+                const plotW = w - pad.left - pad.right;
+                const plotH = h - pad.top - pad.bottom;
+
+                const lowT = parseFloat(lowThreshEl.value);
+                const highT = parseFloat(highThreshEl.value);
+
+                let yMin = Math.min(lowT, ...history.map(d => d.min));
+                let yMax = Math.max(highT, ...history.map(d => d.max));
+                const range = Math.max(10, yMax - yMin);
+                yMin -= range * 0.1;
+                yMax += range * 0.1;
+
+                const xAt = i => pad.left + (i / (MAX_HISTORY - 1)) * plotW;
+                const yAt = v => pad.top + ((yMax - v) / (yMax - yMin)) * plotH;
+
+                // Grid lines & Y-axis labels
+                ctx.strokeStyle = 'rgba(51, 65, 85, 0.45)';
+                ctx.lineWidth = 1;
+                ctx.fillStyle = '#64748b';
+                ctx.font = '10px JetBrains Mono, monospace';
+                ctx.textAlign = 'right';
+                for (let g = 0; g <= 4; g++) {
+                    const val = yMin + (g / 4) * (yMax - yMin);
+                    const y = yAt(val);
+                    ctx.beginPath();
+                    ctx.moveTo(pad.left, y);
+                    ctx.lineTo(w - pad.right, y);
+                    ctx.stroke();
+                    ctx.fillText(Math.round(val), pad.left - 6, y + 3);
+                }
+
+                // Threshold dashed lines
+                ctx.save();
+                ctx.setLineDash([4, 4]);
+                ctx.strokeStyle = 'rgba(244, 63, 94, 0.55)';
+                ctx.beginPath();
+                ctx.moveTo(pad.left, yAt(highT));
+                ctx.lineTo(w - pad.right, yAt(highT));
+                ctx.moveTo(pad.left, yAt(lowT));
+                ctx.lineTo(w - pad.right, yAt(lowT));
+                ctx.stroke();
+                ctx.restore();
+
+                // Min/Max Envelope (Monotonic Deque)
+                ctx.fillStyle = 'rgba(6, 182, 212, 0.14)';
+                ctx.beginPath();
+                for (let i = 0; i < history.length; i++) {
+                    const x = xAt(i), y = yAt(history[i].max);
+                    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+                }
+                for (let i = history.length - 1; i >= 0; i--) {
+                    ctx.lineTo(xAt(i), yAt(history[i].min));
+                }
+                ctx.closePath();
+                ctx.fill();
+
+                // Raw Signal
+                ctx.strokeStyle = 'rgba(148, 163, 184, 0.7)';
+                ctx.lineWidth = 1.5;
+                ctx.beginPath();
+                history.forEach((d, i) => {
+                    if (i === 0) ctx.moveTo(xAt(i), yAt(d.raw));
+                    else ctx.lineTo(xAt(i), yAt(d.raw));
+                });
+                ctx.stroke();
+
+                // Moving Average O(1)
+                ctx.strokeStyle = '#10b981';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                history.forEach((d, i) => {
+                    if (i === 0) ctx.moveTo(xAt(i), yAt(d.avg));
+                    else ctx.lineTo(xAt(i), yAt(d.avg));
+                });
+                ctx.stroke();
+
+                // Alarm markers
+                history.forEach((d, i) => {
+                    if (d.alarm) {
+                        ctx.fillStyle = '#f43f5e';
+                        ctx.beginPath();
+                        ctx.arc(xAt(i), yAt(d.raw), 4, 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                });
+            }
+
+            // Draw Challenge Benchmark Chart
+            function drawBenchmark() {
+                const W = parseInt(document.getElementById('benchW').value, 10);
+                document.getElementById('benchWVal').textContent = W;
+                document.getElementById('benchCardW').textContent = W;
+
+                const samples = 1000;
+                const naiveOps = samples * W;
+                const dequeOps = samples * 2;
+                const speedup = naiveOps / dequeOps;
+
+                document.getElementById('benchNaiveOps').textContent = `${naiveOps.toLocaleString()} ops`;
+                document.getElementById('benchDequeOps').textContent = `~${dequeOps.toLocaleString()} ops`;
+                document.getElementById('benchSpeedup').textContent = `${speedup.toFixed(1)}×`;
+
+                const { w, h } = resizeCanvas(benchCanvas);
+                benchCtx.clearRect(0, 0, w, h);
+
+                const pad = { top: 20, right: 20, bottom: 28, left: 54 };
+                const plotW = w - pad.left - pad.right;
+                const plotH = h - pad.top - pad.bottom;
+
+                const maxW = 256;
+                const maxY = samples * maxW;
+
+                // Grid
+                benchCtx.strokeStyle = 'rgba(51, 65, 85, 0.45)';
+                benchCtx.fillStyle = '#64748b';
+                benchCtx.font = '10px JetBrains Mono, monospace';
+                benchCtx.textAlign = 'right';
+                for (let g = 0; g <= 4; g++) {
+                    const y = pad.top + (1 - g / 4) * plotH;
+                    benchCtx.beginPath();
+                    benchCtx.moveTo(pad.left, y);
+                    benchCtx.lineTo(w - pad.right, y);
+                    benchCtx.stroke();
+                    benchCtx.fillText(`${Math.round((g / 4) * maxY / 1000)}k`, pad.left - 8, y + 3);
+                }
+
+                // Naive O(w) line
+                benchCtx.strokeStyle = '#f43f5e';
+                benchCtx.lineWidth = 2.5;
+                benchCtx.beginPath();
+                benchCtx.moveTo(pad.left, pad.top + plotH);
+                benchCtx.lineTo(pad.left + plotW, pad.top);
+                benchCtx.stroke();
+
+                // Deque O(1) line
+                const dequeY = pad.top + plotH - (dequeOps / maxY) * plotH;
+                benchCtx.strokeStyle = '#10b981';
+                benchCtx.lineWidth = 2.5;
+                benchCtx.beginPath();
+                benchCtx.moveTo(pad.left, dequeY);
+                benchCtx.lineTo(pad.left + plotW, dequeY);
+                benchCtx.stroke();
+
+                // Current W marker
+                const curX = pad.left + (W / maxW) * plotW;
+                const curNaiveY = pad.top + plotH - (naiveOps / maxY) * plotH;
+                benchCtx.save();
+                benchCtx.setLineDash([4, 4]);
+                benchCtx.strokeStyle = '#38bdf8';
+                benchCtx.beginPath();
+                benchCtx.moveTo(curX, pad.top);
+                benchCtx.lineTo(curX, pad.top + plotH);
+                benchCtx.stroke();
+                benchCtx.restore();
+
+                benchCtx.fillStyle = '#f43f5e';
+                benchCtx.beginPath();
+                benchCtx.arc(curX, curNaiveY, 5, 0, Math.PI * 2);
+                benchCtx.fill();
+
+                benchCtx.fillStyle = '#10b981';
+                benchCtx.beginPath();
+                benchCtx.arc(curX, dequeY, 5, 0, Math.PI * 2);
+                benchCtx.fill();
+
+                // Labels
+                benchCtx.textAlign = 'center';
+                benchCtx.fillStyle = '#94a3b8';
+                benchCtx.fillText('Window Size (W) → 4 to 256', pad.left + plotW / 2, h - 8);
+            }
+
+            // Timer Management
+            function startLoop() {
+                stopLoop();
+                timerId = setInterval(stepSimulation, tickRate);
+            }
+            function stopLoop() {
+                if (timerId) {
+                    clearInterval(timerId);
+                    timerId = null;
+                }
+            }
+
+            function resetSim() {
+                tick = 0;
+                totalAlarms = 0;
+                history = [];
+                rng = new Xorshift32(2463534242);
+                csvIndex = 0;
+                for (let i = 0; i < 16; i++) stepSimulation();
+            }
+
+            // Event Listeners
+            document.getElementById('btnRbPush').addEventListener('click', () => {
+                const val = parseInt(document.getElementById('rbPushVal').value, 10) || 0;
+                const policy = document.getElementById('rbPolicy').value;
+                const msg = document.getElementById('rbMsg');
+                if (rbCount === RB_CAP) {
+                    if (policy === 'DROP_NEWEST') {
+                        msg.textContent = 'FULL → dropped newest';
+                        msg.className = 'text-xs font-mono text-rose-400 ml-auto';
+                    } else {
+                        rbData[rbHead] = val;
+                        rbHead = (rbHead + 1) % RB_CAP;
+                        msg.textContent = 'FULL → overwrote oldest';
+                        msg.className = 'text-xs font-mono text-amber-400 ml-auto';
+                    }
+                } else {
+                    const tail = (rbHead + rbCount) % RB_CAP;
+                    rbData[tail] = val;
+                    rbCount++;
+                    msg.textContent = `Pushed ${val}`;
+                    msg.className = 'text-xs font-mono text-emerald-400 ml-auto';
+                }
+                renderRingBuffer();
             });
-          }
-          container.appendChild(div);
-        });
-      }
 
-      $('hm-add').addEventListener('click', () => {
-        addSensorToMap($('hm-id').value, Number($('hm-low').value), Number($('hm-high').value));
-        $('hm-id').value = '';
-      });
+            document.getElementById('btnRbPop').addEventListener('click', () => {
+                const msg = document.getElementById('rbMsg');
+                if (rbCount === 0) {
+                    msg.textContent = 'EMPTY';
+                    msg.className = 'text-xs font-mono text-slate-500 ml-auto';
+                    return;
+                }
+                const out = rbData[rbHead];
+                rbData[rbHead] = null;
+                rbHead = (rbHead + 1) % RB_CAP;
+                rbCount--;
+                msg.textContent = `Popped ${out}`;
+                msg.className = 'text-xs font-mono text-cyan-400 ml-auto';
+                renderRingBuffer();
+            });
 
-      // ---------- Initialize Everything ----------
-      addSensorToMap('TEMP', 225, 285);
-      addSensorToMap('ACCEL', 880, 1120);
-      addSensorToMap('VOLT', 3210, 3380);
-      renderCB();
-      renderTX();
-      renderHM();
+            document.getElementById('btnRbClear').addEventListener('click', () => {
+                rbData.fill(null);
+                rbHead = 0;
+                rbCount = 0;
+                document.getElementById('rbMsg').textContent = 'Cleared O(1)';
+                renderRingBuffer();
+            });
 
-      // Seed initial samples so chart renders immediately
-      for (let i = 0; i < 16; i++) stepSimulation();
-      restartLoop();
-    })();
-  </script>
+            document.getElementById('txBw').addEventListener('input', (e) => {
+                document.getElementById('txBwVal').textContent = `${e.target.value} pkt/tick`;
+            });
+
+            document.getElementById('btnTxEnqueue').addEventListener('click', () => {
+                const msg = document.getElementById('txMsg');
+                if (txQueue.length >= TX_CAP) {
+                    txDropped++;
+                    msg.textContent = 'FULL → dropped packet';
+                    msg.className = 'text-xs font-mono text-rose-400 ml-auto';
+                } else {
+                    const val = CHANNELS.find(c => c.key === activeSensorKey).last;
+                    txQueue.push({ seq: txSeq++, val });
+                    msg.textContent = `Enqueued #${txSeq - 1}`;
+                    msg.className = 'text-xs font-mono text-cyan-400 ml-auto';
+                }
+                renderTxQueue();
+            });
+
+            document.getElementById('btnTxFlush').addEventListener('click', () => {
+                const bw = parseInt(document.getElementById('txBw').value, 10);
+                let sentNow = 0;
+                for (let i = 0; i < bw && txQueue.length > 0; i++) {
+                    txQueue.shift();
+                    txSent++;
+                    sentNow++;
+                }
+                document.getElementById('txMsg').textContent = `Transmitted ${sentNow} pkt(s)`;
+                renderTxQueue();
+            });
+
+            document.getElementById('btnHmAdd').addEventListener('click', () => {
+                const id = document.getElementById('hmNewId').value.trim();
+                const low = parseFloat(document.getElementById('hmNewLow').value);
+                const high = parseFloat(document.getElementById('hmNewHigh').value);
+                if (hmAddSensor(id, low, high)) {
+                    document.getElementById('hmNewId').value = '';
+                    renderHashMap();
+                }
+            });
+
+            document.querySelectorAll('.sensor-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    activeSensorKey = btn.dataset.sensor;
+                    const s = SENSORS[activeSensorKey];
+                    lowThreshEl.value = s.low;
+                    highThreshEl.value = s.high;
+                    document.querySelectorAll('.sensor-btn').forEach(b => {
+                        b.className = 'sensor-btn px-2 py-2 rounded-lg text-xs font-semibold border transition bg-slate-800 border-slate-700 text-slate-300 hover:border-slate-500';
+                    });
+                    btn.className = 'sensor-btn px-2 py-2 rounded-lg text-xs font-semibold border transition bg-emerald-500/20 border-emerald-500/60 text-emerald-300';
+                    resetSim();
+                });
+            });
+
+            signalTypeEl.addEventListener('change', () => {
+                if (signalTypeEl.value === 'CSV') {
+                    csvBoxEl.classList.remove('hidden');
+                    parseCSV();
+                } else {
+                    csvBoxEl.classList.add('hidden');
+                }
+                resetSim();
+            });
+
+            btnLoadCsv.addEventListener('click', () => {
+                parseCSV();
+                resetSim();
+            });
+
+            windowSizeSlider.addEventListener('input', () => {
+                windowSize = parseInt(windowSizeSlider.value, 10);
+                windowSizeVal.textContent = `${windowSize} samples`;
+                computeMetrics();
+                updateReadouts();
+                drawTelemetryChart();
+            });
+
+            tickRateSlider.addEventListener('input', () => {
+                tickRate = parseInt(tickRateSlider.value, 10);
+                tickRateVal.textContent = `${tickRate} ms`;
+                if (isPlaying) startLoop();
+            });
+
+            btnPlayPause.addEventListener('click', () => {
+                isPlaying = !isPlaying;
+                if (isPlaying) {
+                    playIcon.textContent = '❚❚';
+                    playText.textContent = 'Pause';
+                    startLoop();
+                } else {
+                    playIcon.textContent = '▶';
+                    playText.textContent = 'Start';
+                    stopLoop();
+                }
+            });
+
+            btnStep.addEventListener('click', stepSimulation);
+            btnReset.addEventListener('click', resetSim);
+            document.getElementById('benchW').addEventListener('input', drawBenchmark);
+            window.addEventListener('resize', () => {
+                drawTelemetryChart();
+                drawBenchmark();
+            });
+
+            // Initialize on load
+            window.onload = function() {
+                hmAddSensor('TEMP_01', 225, 285);
+                hmAddSensor('ACCL_02', 850, 1150);
+                hmAddSensor('VOLT_03', 3100, 3450);
+                renderRingBuffer();
+                renderTxQueue();
+                renderHashMap();
+                renderSamplerStrip();
+                resetSim();
+                drawBenchmark();
+                startLoop();
+            };
+        })();
+    </script>
 </body>
 </html>
