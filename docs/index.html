@@ -1,252 +1,778 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8">
-<title>Telemetry Lab: cut radio costs for sensor fleets</title>
-<meta name="claude:search" content="Business dashboard for an embedded telemetry pipeline. Simulates a microcontroller with several sensors, ring buffers, moving average, min/max deque, median filter, hash-map alarms, delta plus Huffman compression and a bandwidth-limited packet queue. Shows data and cost savings for a device fleet and RAM footprint per microcontroller.">
+<html lang="en">
+<head>
+<meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<title>Telemetry Lab</title>
+<meta name="claude:search" content="Interactive product site and live demo for an embedded telemetry toolkit: upload sensor CSV data, see raw versus median and moving-average filtering, threshold alarms, delta and Huffman compression, a radio packet queue, an editable savings calculator, and a map from each C++ file to where it is used. Looks like a firmware datasheet. Also called a sensor data filtering and compression demo.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 <style>
-:root{--bg:#e9eef2;--card:#fbfdfe;--ink:#13202b;--mut:#5d6d7b;--line:#d3dce4;--acc:#0a6c9c;--amb:#c77d00;--bad:#c62828;--ok:#1b7f4b;--raw:#8e9baa;--band:rgba(10,108,156,.13);--hero:#0b2a3b;--heroink:#eaf4f9;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0c1319;--card:#131d26;--ink:#e3ebf1;--mut:#8ea0af;--line:#25343f;--acc:#4cc2f0;--amb:#f0b13c;--bad:#ff6b6b;--ok:#4cd08a;--raw:#617383;--band:rgba(76,194,240,.14);--hero:#0a1c27;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#0c1319;--card:#131d26;--ink:#e3ebf1;--mut:#8ea0af;--line:#25343f;--acc:#4cc2f0;--amb:#f0b13c;--bad:#ff6b6b;--ok:#4cd08a;--raw:#617383;--band:rgba(76,194,240,.14);--hero:#0a1c27;color-scheme:dark}
-html{scroll-padding-top:env(safe-area-inset-top,0px)}*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 "IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
-h1,h2,.big{font-family:"Bricolage Grotesque","IBM Plex Sans",system-ui,sans-serif;margin:0;letter-spacing:-.015em}
-h2{font-size:20px;margin-bottom:4px}.sub{color:var(--mut);font-size:13.5px;margin:0 0 12px;max-width:80ch}
-.wrap{max-width:1180px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:16px}
-.hero{background:var(--hero);color:var(--heroink);border-radius:12px;padding:26px;display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:26px}
-.hero .big{font-size:clamp(30px,5vw,52px);line-height:1.05}.hero p{margin:10px 0 0;color:#a9c3d1;max-width:52ch}
-.kpis{display:flex;flex-wrap:wrap;gap:22px;margin-top:20px}.kpis b{display:block;font-size:24px;font-weight:600}.kpis span{font-size:12.5px;color:#a9c3d1}
-.calc{background:rgba(255,255,255,.07);border-radius:10px;padding:14px;align-self:start}.calc h3{margin:0 0 8px;font-size:14px;font-weight:600}
-.row{display:flex;justify-content:space-between;align-items:center;gap:8px;margin:7px 0;font-size:13px}.row label{color:var(--mut)}.hero .row label{color:#a9c3d1}
-.row output{min-width:30px;text-align:right;font-weight:500;margin-left:6px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px;min-width:0}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 22px}
-select,input[type=number]{font:inherit;font-size:13px;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px 6px}input[type=number]{width:76px}
-.hero select,.hero input[type=number]{background:rgba(255,255,255,.1);color:var(--heroink);border-color:rgba(255,255,255,.2)}
-input[type=range]{width:120px}
-canvas{width:100%;display:block}#c1{height:300px}#c2{height:140px}
-.tabs{display:flex;gap:6px;margin-bottom:10px;flex-wrap:wrap}.tabs button{background:var(--bg);color:var(--ink);border:1px solid var(--line)}.tabs button[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
-button{font:inherit;font-size:13px;background:var(--acc);color:#fff;border:0;border-radius:6px;padding:6px 13px;cursor:pointer}
-@media (prefers-color-scheme:dark){button,.tabs button[aria-pressed=true]{color:#06222f}}
-button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
-.leg{display:flex;flex-wrap:wrap;gap:14px;font-size:12.5px;color:var(--mut);margin-top:8px}.leg i{display:inline-block;width:14px;height:3px;margin-right:5px;vertical-align:middle}
-.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:13px}th,td{text-align:right;padding:6px 8px;border-bottom:1px solid var(--line);white-space:nowrap}th:first-child,td:first-child{text-align:left}th{color:var(--mut);font-weight:500}td.l,th.l{text-align:left}
-.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
-.st{border-left:3px solid var(--acc);padding:2px 0 2px 10px;margin-bottom:10px}.st b{display:block;font-size:21px;font-weight:600}.st span{font-size:12.5px;color:var(--mut)}.st.bad{border-color:var(--bad)}.st.ok{border-color:var(--ok)}
-.pill{display:inline-block;padding:1px 9px;border-radius:99px;font-size:12px;border:1px solid var(--line)}.pill.ok{color:var(--ok);border-color:var(--ok)}.pill.bad{color:var(--bad);border-color:var(--bad)}
-.log{margin:0;padding:0;list-style:none;font-size:13px}.log li{padding:5px 0;border-bottom:1px solid var(--line)}
-@media (max-width:860px){.hero,.two{grid-template-columns:1fr}.wrap{padding:10px}}
-</style></head>
-<body><div class="wrap">
-<section class="hero"><div>
-<div class="big" id="hl">Telemetry Lab</div><p id="hp"></p>
-<div class="kpis" id="kpis"></div></div>
-<div class="calc"><h3>Your fleet</h3>
-<div class="row"><label for="dev">Devices in the field</label><input type="number" id="dev" value="5000" min="1"></div>
-<div class="row"><label for="price">Data cost ($ per MB)</label><input type="number" id="price" value="0.50" min="0" step="0.05"></div>
-<div class="row"><label for="tsec">One tick lasts (seconds)</label><input type="number" id="tsec" value="1" min="1"></div>
-<div class="row"><label for="ds">Data source</label><select id="ds"><option value="csv">sample_telemetry.csv</option><option value="gen">Generated signals</option></select></div>
-<div class="row"><label for="cmp">Compress</label><select id="cmp"><option value="med">filtered data</option><option value="raw">raw data</option></select></div>
-</div></section>
+/* Layout: datasheet-style single column, wide demo panels, numbered by real pipeline order only in the pipeline strip. */
+:root{
+  --bg:#f3f4f0; --surface:#fbfbf8; --ink:#17211f; --mute:#55625f; --line:#d9dcd4;
+  --accent:#0b7a6b; --accent-ink:#ffffff; --alert:#b4410c; --code:#ecefe8;
+  --raw:#8b948f; --avg:#2563b8; --med:#0b7a6b; --min:#b7791f; --max:#7c4dbb;
+  --font:'IBM Plex Sans',system-ui,-apple-system,'Segoe UI',sans-serif; --mono:'IBM Plex Mono',ui-monospace,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#101615; --surface:#172120; --ink:#e5ebe8; --mute:#9aa8a4; --line:#2b3835;
+  --accent:#3ccdb5; --accent-ink:#06201b; --alert:#f08a52; --code:#1d2927;
+  --raw:#7d8884; --avg:#6aa2f0; --med:#3ccdb5; --min:#e0ae4f; --max:#b99af0; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#101615; --surface:#172120; --ink:#e5ebe8; --mute:#9aa8a4; --line:#2b3835;
+  --accent:#3ccdb5; --accent-ink:#06201b; --alert:#f08a52; --code:#1d2927;
+  --raw:#7d8884; --avg:#6aa2f0; --med:#3ccdb5; --min:#e0ae4f; --max:#b99af0; color-scheme:dark}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--ink);font:16px/1.6 var(--font);margin:0}
+.wrap{max-width:1120px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3{font-weight:700;letter-spacing:-.015em;line-height:1.15;margin:0;text-wrap:balance}
+h1{font-size:clamp(34px,5.4vw,58px)} h2{font-size:clamp(26px,3.4vw,36px)} h3{font-size:18px;letter-spacing:-.005em}
+p{margin:0}
+.mono{font-family:var(--mono)} .mute{color:var(--mute)} .small{font-size:13.5px}
+.label{font:500 12px/1 var(--mono);letter-spacing:.09em;text-transform:uppercase;color:var(--mute)}
+a{color:var(--accent)} a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+/* top bar */
+.top{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;padding-block:18px;border-bottom:1px solid var(--line)}
+.brand{font:600 17px var(--mono);letter-spacing:-.01em}
+.top nav{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14.5px}
+.top nav a{color:var(--mute);text-decoration:none;padding:4px 0} .top nav a:hover{color:var(--ink)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 20px;border-radius:8px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:600 15px var(--font);text-decoration:none;cursor:pointer}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.btn.small{min-height:36px;padding:0 12px;font-size:13.5px}
+/* hero */
+.hero{padding-block:64px 56px;display:flex;flex-wrap:wrap;gap:40px;align-items:center}
+.hero>div{flex:1 1 440px;min-width:0}
+.hero p.lead{font-size:19px;color:var(--mute);max-width:560px;margin-top:20px}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:28px}
+.spec{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:20px}
+.spec table{width:100%;border-collapse:collapse;font-size:14.5px}
+.spec td{padding:9px 0;border-bottom:1px solid var(--line);vertical-align:top} .spec tr:last-child td{border:0}
+.spec td:last-child{text-align:right;font:500 14px var(--mono);font-variant-numeric:tabular-nums}
+section{padding-block:56px;border-top:1px solid var(--line)}
+.sec-head{display:flex;flex-direction:column;gap:10px;margin-bottom:28px;max-width:720px}
+.sec-head p{color:var(--mute);font-size:17px}
+.strip{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}
+.strip>div{flex:1 1 150px;min-width:0;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:12px 14px}
+.strip b{display:block;font-size:14.5px} .strip span{font:12.5px/1.4 var(--mono);color:var(--mute)}
+/* panels */
+.panel{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:20px;min-width:0}
+.grid{display:flex;flex-wrap:wrap;gap:16px} .grid>*{flex:1 1 320px;min-width:0}
+.controls{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:flex-end}
+.field{display:flex;flex-direction:column;gap:4px;min-width:0} .field label{font-size:13px;color:var(--mute)}
+input[type=number],input[type=text],select,textarea{font:15px var(--font);color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px;min-height:40px;max-width:100%}
+input[type=number]{width:110px;font-family:var(--mono)} textarea{width:100%;font:13px/1.5 var(--mono);min-height:120px;resize:vertical}
+.tabs{display:flex;flex-wrap:wrap;gap:6px}
+.tab{min-height:40px;padding:0 14px;border-radius:99px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:500 14px var(--mono);cursor:pointer}
+.tab[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.chk{display:inline-flex;gap:6px;align-items:center;min-height:36px;font-size:14px;cursor:pointer}
+.chk i{width:18px;height:4px;border-radius:2px;display:inline-block}
+.chartbox{overflow-x:auto} svg.chart{width:100%;min-width:560px;height:auto;display:block}
+svg text{fill:var(--mute);font:11px var(--mono)}
+.tbl{width:100%;border-collapse:collapse;font-size:14.5px} .tbl th,.tbl td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
+.tbl th{font:500 12px var(--mono);letter-spacing:.06em;text-transform:uppercase;color:var(--mute)} .tbl td.n,.tbl th.n{text-align:right;font-family:var(--mono);font-variant-numeric:tabular-nums}
+.tblwrap{overflow-x:auto}
+.good{color:var(--accent);font-weight:600} .bad{color:var(--alert);font-weight:600}
+.bar{height:10px;border-radius:5px;background:var(--code);overflow:hidden} .bar>i{display:block;height:100%;background:var(--accent)}
+.kpi{display:flex;flex-wrap:wrap;gap:12px} .kpi>div{flex:1 1 170px;min-width:0;border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--bg)}
+.kpi b{display:block;font:600 28px/1.1 var(--mono);letter-spacing:-.02em;font-variant-numeric:tabular-nums} .kpi span{font-size:13px;color:var(--mute)}
+pre{background:var(--code);border-radius:8px;padding:14px;margin:0;overflow:auto;font:12.5px/1.55 var(--mono);max-height:420px;tab-size:4}
+.chip{display:inline-block;font:500 12px var(--mono);padding:3px 8px;border-radius:6px;background:var(--code);border:1px solid var(--line)}
+.card{border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.warn{border-left:3px solid var(--alert);padding:8px 12px;background:var(--code);border-radius:0 8px 8px 0;font-size:14px}
+.contact{display:flex;flex-wrap:wrap;gap:12px}
+.contact>div{flex:1 1 240px;min-width:0;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:8px}
+.contact b{font:500 15px var(--mono);overflow-wrap:anywhere}
+footer{padding-block:32px;border-top:1px solid var(--line);color:var(--mute);font-size:14px}
+input[type=range]{width:min(320px,100%);accent-color:var(--accent)}
+@media (prefers-reduced-motion: reduce){*{scroll-behavior:auto!important;transition:none!important}}
+</style>
 
-<section class="card"><h2>Pipeline settings</h2><p class="sub">The same knobs a firmware engineer sets: buffer size, how often the main loop wakes, filter window, packet size and radio speed.</p><div class="grid" id="ctl"></div></section>
+</head>
+<body>
+<div class="wrap">
+<header class="top">
+  <div class="brand">telemetry-lab</div>
+  <nav aria-label="Sections"><a href="#demo">Live demo</a><a href="#savings">Savings</a><a href="#code">Where files are used</a><a href="#site">How this page works</a><a href="#contact">Contact</a></nav>
+</header>
 
-<section class="card"><h2>Sensor status</h2><p class="sub">One row per sensor, stored in the fixed-size hash map (DJB2 hash, linear probing). Edit the limits to change when alarms fire.</p><div class="scroll"><table id="stab"></table></div></section>
-
-<section class="two"><div class="card"><h2>Signal quality</h2><p class="sub" id="chsub"></p><div class="tabs" id="tabs"></div><canvas id="c1"></canvas>
-<div class="leg"><span><i style="background:var(--raw)"></i>raw</span><span><i style="background:var(--acc)"></i>median</span><span><i style="background:var(--amb)"></i>moving average</span><span><i style="background:var(--band);height:8px"></i>min–max</span><span><i style="background:var(--bad)"></i>limits and alarms</span></div></div>
-<div class="card"><h2>Alarm log</h2><p class="sub">Alarms come from the filtered value, so single-sample spikes do not page anyone.</p><ul class="log" id="log"></ul></div></section>
-
-<section class="card"><h2>Compression and radio link</h2><p class="sub" id="cmpsub"></p>
-<div class="two"><div><div class="scroll"><table id="ctab"></table></div><div class="scroll" style="margin-top:12px"><table id="codes"></table></div></div>
-<div><div id="cst"></div><canvas id="c2"></canvas></div></div></section>
-
-<section class="two"><div class="card"><h2>Will it fit on the chip?</h2><p class="sub">Static RAM, estimated from the C++ struct sizes at the current settings. No heap is used.</p><div class="scroll"><table id="mem"></table></div><div id="fits" style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap"></div></div>
-<div class="card"><h2>Deque vs. naive scan</h2><p class="sub">Sliding min/max over 10,000 samples as the window grows.</p><button id="bench">Run benchmark</button><div class="scroll" style="margin-top:10px"><table id="btab"></table></div></div></section>
-
-<section class="card"><h2>Project files used by this page</h2><p class="sub">Every header from the repository is ported into this page, and each one drives something you can see above.</p><div class="scroll"><table id="files"></table></div></section>
+<div class="hero">
+  <div>
+    <div class="label" style="margin-bottom:16px">Embedded firmware toolkit &middot; C++ &middot; static memory</div>
+    <h1>Clean sensor data. Fewer bytes over the air.</h1>
+    <p class="lead">Sample, filter, alarm on and compress sensor streams on a microcontroller. The demo below runs the same algorithms as your C++ headers on your own data, right here in the page.</p>
+    <div class="cta"><a class="btn primary" href="#demo">Try it on your data</a><a class="btn" href="#savings">Estimate savings</a></div>
+  </div>
+  <div class="spec" aria-label="Measured results on the reference dataset">
+    <div class="label" style="margin-bottom:8px">Measured, reference dataset</div>
+    <table>
+      <tr><td>False alarms, median filter</td><td>0 (raw: 4)</td></tr>
+      <tr><td>Payload size after delta + Huffman</td><td>5.7&ndash;8.0&times; smaller</td></tr>
+      <tr><td>Sliding min/max, w = 1024</td><td>20 ns vs 1037 ns</td></tr>
+      <tr><td>Heap allocations</td><td>0</td></tr>
+      <tr><td>Ring buffer, 16 &times; int16</td><td>34 bytes</td></tr>
+    </table>
+  </div>
 </div>
+
+<section style="padding-top:0;border-top:0">
+  <div class="strip" aria-label="Pipeline stages in order">
+    <div><b>1 Sample</b><span>SignalSource, Sampler, CircularBuffer</span></div>
+    <div><b>2 Filter</b><span>MonotonicDeque, SlidingWindow, MinMaxHeap</span></div>
+    <div><b>3 Alarm</b><span>HashMap (SensorHashMap)</span></div>
+    <div><b>4 Compress</b><span>DeltaEncoder, HuffmanTree, TelemetryCompressor</span></div>
+    <div><b>5 Transmit</b><span>Queue</span></div>
+  </div>
+</section>
+
+<!-- ===================== LIVE DEMO ===================== -->
+<section id="demo">
+  <div class="sec-head"><div class="label">Live demo</div><h2>Run the pipeline on your data</h2>
+  <p>The sample below is your Member3 file. Replace it by uploading a CSV or editing the text. Layouts accepted: <span class="mono">sensorId,timestamp,value</span> (decimals allowed) or <span class="mono">tick,sensorId,value</span> (integers).</p></div>
+
+  <div class="panel" style="margin-bottom:16px">
+    <div class="controls" style="margin-bottom:12px">
+      <div class="field"><label for="file">Upload CSV</label><input id="file" type="file" accept=".csv,.CSV,.txt"></div>
+      <button class="btn small" id="useSample" type="button">Use sample data</button>
+      <button class="btn small" id="genNoisy" type="button">Generate noisy data</button>
+      <button class="btn primary small" id="runBtn" type="button">Run</button>
+    </div>
+    <label class="label" for="csv" style="display:block;margin-bottom:6px">CSV text</label>
+    <textarea id="csv" spellcheck="false"></textarea>
+    <div id="parseNote" class="small mute" style="margin-top:8px"></div>
+  </div>
+
+  <div class="panel" style="margin-bottom:16px">
+    <div class="controls">
+      <div class="field"><label for="avgW">Moving average / min-max window</label><input id="avgW" type="number" min="2" max="64" value="5"></div>
+      <div class="field"><label for="medW">Median window (max 7)</label><select id="medW"><option>3</option><option selected>5</option><option>7</option></select></div>
+      <div class="field"><label for="bufN">Ring buffer slots</label><input id="bufN" type="number" min="1" max="256" value="16"></div>
+      <div class="field"><label for="policy">Alarm markers from</label><select id="policy"><option value="aRaw">raw readings</option><option value="aAvg">moving average</option><option value="aMed" selected>median</option></select></div>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-bottom:16px">
+    <h3 style="margin-bottom:12px">Raw versus filtered</h3>
+    <div class="tabs" id="sensorTabs" role="group" aria-label="Sensor" style="margin-bottom:12px"></div>
+    <div class="controls" id="seriesToggles" style="margin-bottom:8px;gap:4px 16px"></div>
+    <div class="chartbox" id="chart"></div>
+    <div class="controls" style="margin-top:8px"><div class="field"><label for="scrub">Replay (samples shown)</label><input id="scrub" type="range" min="1" max="20" value="20"></div><button class="btn small" id="playBtn" type="button">Play</button><span class="small mute" id="scrubTxt"></span></div>
+    <div class="controls" style="margin-top:12px" id="limitCtl"></div>
+    <p class="small mute" style="margin-top:10px">Dashed lines are the alarm limits (editable above). Red dots are samples that raised an alarm under the chosen policy.</p>
+  </div>
+
+  <div class="grid" style="margin-bottom:16px">
+    <div class="panel"><h3 style="margin-bottom:10px">Alarms by policy</h3><div class="tblwrap"><table class="tbl" id="alarmTbl"></table></div>
+      <p class="small mute" style="margin-top:10px" id="alarmNote"></p></div>
+    <div class="panel"><h3 style="margin-bottom:10px">Compression (delta + Huffman)</h3><div class="kpi" id="compKpi" style="margin-bottom:12px"></div>
+      <div class="tblwrap"><table class="tbl" id="codeTbl"></table></div>
+      <p class="small mute" style="margin-top:10px">Size covers the payload only. The receiver also needs the code table, so short streams compress less in practice.</p></div>
+  </div>
+
+  <div class="panel">
+    <h3 style="margin-bottom:6px">Radio link</h3>
+    <p class="small mute" style="margin-bottom:12px">Every batch, each sensor sends its samples as 12-byte packets through the bounded queue. The link sends one packet every N ticks. Compare uncompressed against compressed.</p>
+    <div class="controls" style="margin-bottom:14px">
+      <div class="field"><label for="rBatch">Samples per batch</label><input id="rBatch" type="number" min="4" max="128" value="20"></div>
+      <div class="field"><label for="rPayload">Payload bytes</label><input id="rPayload" type="number" min="4" max="64" value="12"></div>
+      <div class="field"><label for="rCap">Queue slots</label><input id="rCap" type="number" min="1" max="64" value="8"></div>
+      <div class="field"><label for="rTpp">Ticks per packet</label><input id="rTpp" type="number" min="1" max="32" value="4"></div>
+    </div>
+    <div class="tblwrap"><table class="tbl" id="radioTbl"></table></div>
+  </div>
+</section>
+
+<!-- ===================== SAVINGS ===================== -->
+<section id="savings">
+  <div class="sec-head"><div class="label">Financial savings</div><h2>What it could save you</h2>
+  <p>Compression and false-alarm figures come from the demo above. Everything else is an assumption you can change. This is an estimate for planning, not a guarantee.</p></div>
+  <div class="grid">
+    <div class="panel">
+      <h3 style="margin-bottom:12px">Example assumptions (edit all)</h3>
+      <div class="controls">
+        <div class="field"><label for="sDev">Devices in the field</label><input id="sDev" type="number" min="1" value="500"></div>
+        <div class="field"><label for="sInt">Seconds between samples</label><input id="sInt" type="number" min="1" value="10"></div>
+        <div class="field"><label for="sByte">Bytes per sample</label><input id="sByte" type="number" min="1" value="2"></div>
+        <div class="field"><label for="sMb">Data cost ($ per MB)</label><input id="sMb" type="number" min="0" step="0.05" value="0.80"></div>
+        <div class="field"><label for="sKeep">Share of measured compression kept (%)</label><input id="sKeep" type="number" min="1" max="100" value="50"></div>
+        <div class="field"><label for="sGl">Glitch alarms per device per month</label><input id="sGl" type="number" min="0" value="1"></div>
+        <div class="field"><label for="sRed">Alarms removed by median (%)</label><input id="sRed" type="number" min="0" max="100" value="90"></div>
+        <div class="field"><label for="sCost">Cost of one false alarm ($)</label><input id="sCost" type="number" min="0" value="10"></div>
+        <div class="field"><label for="sOne">One-time integration cost ($)</label><input id="sOne" type="number" min="0" value="15000"></div>
+      </div>
+      <p class="small mute" style="margin-top:12px" id="savingsSrc"></p>
+    </div>
+    <div class="panel">
+      <h3 style="margin-bottom:12px">Estimated result</h3>
+      <div class="kpi" id="savKpi" style="margin-bottom:14px"></div>
+      <div class="tblwrap"><table class="tbl" id="savTbl"></table></div>
+      <p class="small mute" style="margin-top:10px">The "share kept" input is a haircut for protocol overhead and the code table, since the measured ratio covers payload only.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===================== CODE MAP ===================== -->
+<section id="code">
+  <div class="sec-head"><div class="label">Under the hood</div><h2>Where each of your files is used</h2>
+  <p>The demo is not a mock-up. This page contains a JavaScript port of each header, and the results were checked against the compiled C++ (every filtered value and every compression size matched).</p></div>
+  <div class="panel" style="margin-bottom:16px"><div class="tblwrap"><table class="tbl" id="fileTbl"></table></div></div>
+  <div class="label" style="margin-bottom:10px">Your code, and the page code that runs it</div>
+  <div class="grid" id="snips"></div>
+</section>
+
+<!-- ===================== HOW THE SITE WORKS ===================== -->
+<section id="site">
+  <div class="sec-head"><div class="label">How this page works</div><h2>The page, explained from its own code</h2>
+  <p>Everything runs in your browser. Nothing is uploaded anywhere. The data flows through four steps, and the code shown below is the actual code running on this page right now.</p></div>
+  <div class="strip" style="margin-bottom:16px">
+    <div><b>parseCsv(text)</b><span>reads either CSV layout, scales decimals to integers, counts bad lines</span></div>
+    <div><b>pipeline(parsed, cfg)</b><span>sampler loop: ring buffer, window, median, hash-map alarms, compression</span></div>
+    <div><b>radioSim(results, opts)</b><span>batches into packets, bounded queue, link speed</span></div>
+    <div><b>render*()</b><span>turns the results into the charts and tables above</span></div>
+  </div>
+  <div class="panel">
+    <div class="tabs" id="fnTabs" role="group" aria-label="Function to show" style="margin-bottom:12px"></div>
+    <p class="small mute" id="fnExplain" style="margin-bottom:10px"></p>
+    <pre id="fnSrc" tabindex="0"></pre>
+  </div>
+  <div class="warn" style="margin-top:16px">Why a JavaScript port: the original C++ cannot run inside a web page without a WebAssembly build. The ports follow the C++ line by line (same heap layout, same lazy deletion, same DJB2 hash) and were tested to give identical numbers on your sample file.</div>
+</section>
+
+<!-- ===================== CONTACT ===================== -->
+<section id="contact">
+  <div class="sec-head"><div class="label">Contact</div><h2>Run a pilot on your sensors</h2>
+  <p>Send a sample of your telemetry and get back a filtered, compressed and memory-costed report. The details below are placeholders; replace them with your own.</p></div>
+  <div class="contact">
+    <div><span class="label">Company</span><b>Nile Edge Systems</b></div>
+    <div><span class="label">Email</span><b id="mail">hello@nileedge.example</b><button class="btn small" data-copy="hello@nileedge.example" type="button">Copy</button></div>
+    <div><span class="label">Phone</span><b id="tel">+20 2 5555 0142</b><button class="btn small" data-copy="+20 2 5555 0142" type="button">Copy</button></div>
+  </div>
+</section>
+
+<footer>Nile Edge Systems &middot; telemetry-lab &middot; Demo figures are computed in your browser from the data above.</footer>
+</div>
+
 <script>
-const CSV=`0,0,249;0,1,985;0,2,3300;1,0,249;1,1,992;1,2,3299;2,0,249;2,1,989;2,2,3297;3,0,249;3,1,1006;3,2,3304;4,0,248;4,1,1003;4,2,3302;5,0,248;5,1,986;5,2,3296;6,0,248;6,1,987;6,2,3299;7,0,248;7,1,992;7,2,3304;8,0,247;8,1,1002;8,2,3299;9,0,247;9,1,1007;9,2,3304;10,0,247;10,1,998;10,2,3294;11,0,247;11,1,999;11,2,3295;12,0,246;12,1,1009;12,2,3293;13,0,246;13,1,1007;13,2,3297;14,0,246;14,1,1175;14,2,3295;15,0,246;15,1,989;15,2,3294;16,0,247;16,1,988;16,2,3292;17,0,247;17,1,997;17,2,3292;18,0,247;18,1,996;18,2,3296;19,0,247;19,1,1004;19,2,3295;20,0,246;20,1,1008;20,2,3293;21,0,246;21,1,1002;21,2,3287;22,0,246;22,1,1014;22,2,3292;23,0,246;23,1,987;23,2,3294;24,0,247;24,1,1011;24,2,3291;25,0,247;25,1,1003;25,2,3289;26,0,247;26,1,1007;26,2,3287;27,0,265;27,1,986;27,2,3289;28,0,248;28,1,987;28,2,3289;29,0,248;29,1,1012;29,2,3287;30,0,248;30,1,997;30,2,3285;31,0,248;31,1,999;31,2,3286;32,0,248;32,1,996;32,2,3286;33,0,248;33,1,991;33,2,3285;34,0,248;34,1,1007;34,2,3282;35,0,248;35,1,1004;35,2,3283;36,0,248;36,1,990;36,2,3288;37,0,248;37,1,997;37,2,3285;38,0,248;38,1,1014;38,2,3289;39,0,248;39,1,992;39,2,3286;40,0,247;40,1,992;40,2,3276;41,0,247;41,1,1190;41,2,3281;42,0,247;42,1,997;42,2,3280;43,0,247;43,1,987;43,2,3279;44,0,248;44,1,991;44,2,3283;45,0,248;45,1,997;45,2,3283;46,0,248;46,1,989;46,2,3280;47,0,248;47,1,989;47,2,3279;48,0,249;48,1,1008;48,2,3282;49,0,249;49,1,1013;49,2,3282;50,0,249;50,1,996;50,2,3274;51,0,249;51,1,989;51,2,3279;52,0,250;52,1,987;52,2,3271;53,0,250;53,1,1012;53,2,3272;54,0,250;54,1,989;54,2,3273;55,0,250;55,1,1010;55,2,3277;56,0,249;56,1,997;56,2,3277;57,0,249;57,1,1004;57,2,3278;58,0,249;58,1,1001;58,2,3275;59,0,249;59,1,1002;59,2,3271;`.replace(/;/g,"\n");
-const $=id=>document.getElementById(id),V=id=>+$(id).value,i16=x=>(x<<16)>>16,NULLI=255;
-/* ===== CircularBuffer.hpp: ring buffer with two overflow policies ===== */
-class CircularBuffer{constructor(N,pol){this.N=N;this.pol=pol;this.d=new Array(N);this.h=0;this.c=0}
- push(v){if(this.c==this.N){if(this.pol=='DROP_NEWEST')return false;this.d[this.h]=v;this.h=(this.h+1)%this.N;return true}this.d[(this.h+this.c)%this.N]=v;this.c++;return true}
- pop(){if(!this.c)return null;const v=this.d[this.h];this.h=(this.h+1)%this.N;this.c--;return v}
- isFull(){return this.c==this.N}size(){return this.c}}
-/* ===== Queue.hpp: FIFO packet queue on a DROP_NEWEST ring ===== */
-class Queue{constructor(N){this.b=new CircularBuffer(N,'DROP_NEWEST')}enqueue(x){return this.b.push(x)}dequeue(){return this.b.pop()}size(){return this.b.size()}}
-/* ===== SignalSource.hpp: Xorshift32, CsvReader, generated signals ===== */
-class Xorshift32{constructor(s){this.s=s?s>>>0:1}next(){let x=this.s;x^=x<<13;x^=x>>>17;x^=x<<5;this.s=x>>>0;return this.s}}
-class CsvReader{constructor(t){this.t=t;this.p=0;this.bad=0}
- next(){while(this.p<this.t.length){let e=this.t.indexOf('\n',this.p);if(e<0)e=this.t.length;const ln=this.t.slice(this.p,e).trim();this.p=e+1;if(!ln||/^[a-z]/i.test(ln))continue;
-  const m=/^(\d+)\s*,\s*(\d+)\s*,\s*([+-]?\d+)$/.exec(ln);if(m&&+m[2]<=255&&+m[3]>=-32768&&+m[3]<=32767)return{tick:+m[1],sensorId:+m[2],value:+m[3]};this.bad++}return null}
- nextForSensor(id){let r;while((r=this.next()))if(r.sensorId==id)return r;return null}}
-class SignalSource{constructor(k,a,b,sh,id){this.k=k;this.a=a||0;this.b=b||0;this.sh=sh||0;this.id=id||0;this.n=0;this.rng=null;this.csv=null}
- static ramp(s,st){return new SignalSource('ramp',s,st)}static square(l,h,sh){return new SignalSource('sq',l,h,sh)}
- static noisy(b,bits,sp,seed){const s=new SignalSource('noisy',b,sp,Math.min(bits,15));s.rng=new Xorshift32(seed);return s}
- static fromCsv(t,id){const s=new SignalSource('csv',0,0,0,id);s.csv=new CsvReader(t);return s}
- next(tick){if(this.k=='ramp'){const v=i16(this.a+this.b*this.n);this.n++;return v}
-  if(this.k=='sq')return((tick>>>this.sh)&1)?this.b:this.a;
-  if(this.k=='noisy'){const r=this.rng.next(),m=(1<<this.sh)-1;let v=this.a+(r&m)-(m>>1);if(((r>>>24)&63)==0)v+=this.b;return i16(v)}
-  const r=this.csv.nextForSensor(this.id);return r?r.value:null}}
-/* ===== Sampler.hpp: multi-channel fixed-rate sampler with flag bits ===== */
-const F_ACTIVE=1,F_DONE=2,F_OVER=4;
-class Sampler{constructor(){this.ch=[];this.tk=0}
- addChannel(id,shift,src,cap,pol){this.ch.push({id,shift,src,flags:F_ACTIVE,buf:new CircularBuffer(cap,pol),lost:0})}
- tick(){for(const c of this.ch){if(!(c.flags&F_ACTIVE))continue;const mask=((1<<c.shift)-1)>>>0;if((this.tk&mask)!=0)continue;
-  const v=c.src.next(this.tk);if(v!==null){if(c.buf.isFull()){c.flags|=F_OVER;c.lost++}c.buf.push({t:this.tk,v})}else{c.flags|=F_DONE;c.flags&=~F_ACTIVE}}this.tk++}}
-/* ===== Deque.hpp: static circular double-ended queue ===== */
-class Deque{constructor(cap){this.cap=cap;this.arr=new Array(cap);this.size=0;this.front=0;this.rear=0}
- full(){return this.size==this.cap}empty(){return this.size==0}getSize(){return this.size}
- push_back(x){if(this.full())return;this.arr[this.rear]=x;this.rear=(this.rear+1)%this.cap;this.size++}
- pop_back(){if(this.empty())return;this.rear=(this.rear-1+this.cap)%this.cap;this.size--}
- pop_front(){if(this.empty())return;this.front=(this.front+1)%this.cap;this.size--}
- getFront(){return this.arr[this.front]}getBack(){return this.arr[(this.rear-1+this.cap)%this.cap]}}
-/* ===== MonotonicDeque.hpp: O(1) amortized sliding min and max ===== */
-class MonotonicDeque{constructor(W){this.W=W;this.mx=new Deque(W);this.mn=new Deque(W);this.id=0}
- push(s){const W=this.W;if(!this.mx.empty()&&this.mx.getFront().id+W<=this.id)this.mx.pop_front();if(!this.mn.empty()&&this.mn.getFront().id+W<=this.id)this.mn.pop_front();
-  while(!this.mx.empty()&&this.mx.getBack().val<=s)this.mx.pop_back();this.mx.push_back({id:this.id,val:s});
-  while(!this.mn.empty()&&this.mn.getBack().val>=s)this.mn.pop_back();this.mn.push_back({id:this.id,val:s});this.id++}
- getMax(){return this.mx.getFront().val}getMin(){return this.mn.getFront().val}}
-/* ===== SlidingWindow.hpp: running sum average plus min/max ===== */
-class SlidingWindow{constructor(W){this.W=W;this.mono=new MonotonicDeque(W);this.win=new Deque(W);this.sum=0;this.count=0}
- add(x){if(this.win.getSize()==this.W){this.sum-=this.win.getFront();this.win.pop_front()}this.win.push_back(x);this.sum+=x;this.mono.push(x);this.count++}
- getMax(){return this.mono.getMax()}getMin(){return this.mono.getMin()}getAverage(){return this.win.getSize()?this.sum/this.win.getSize():0}ready(){return this.count>=this.W}}
-/* Sliding median: two heaps with lazy deletion (the milestone not yet in the C++ files) */
-class Heap{constructor(c){this.a=[];this.c=c}get n(){return this.a.length}top(){return this.a[0]}
- push(x){const a=this.a;a.push(x);let i=a.length-1;while(i>0){const p=(i-1)>>1;if(this.c(a[i],a[p])<0){[a[i],a[p]]=[a[p],a[i]];i=p}else break}}
- pop(){const a=this.a,t=a[0],l=a.pop();if(a.length){a[0]=l;let i=0;for(;;){let m=i,L=2*i+1,R=L+1;if(L<a.length&&this.c(a[L],a[m])<0)m=L;if(R<a.length&&this.c(a[R],a[m])<0)m=R;if(m==i)break;[a[i],a[m]]=[a[m],a[i]];i=m}}return t}}
-class Median{constructor(W){this.W=W;this.lo=new Heap((a,b)=>b[0]-a[0]);this.hi=new Heap((a,b)=>a[0]-b[0]);this.dead=new Set();this.side=new Map();this.ls=0;this.hs=0;this.id=0;this.q=[]}
- prune(h){while(h.n&&this.dead.has(h.top()[1]))this.dead.delete(h.pop()[1])}
- bal(){if(this.ls>this.hs+1){this.prune(this.lo);const x=this.lo.pop();this.hi.push(x);this.side.set(x[1],1);this.ls--;this.hs++}else if(this.ls<this.hs){this.prune(this.hi);const x=this.hi.pop();this.lo.push(x);this.side.set(x[1],0);this.hs--;this.ls++}this.prune(this.lo);this.prune(this.hi)}
- add(v){const id=this.id++,e=[v,id];this.prune(this.lo);if(!this.ls||v<=this.lo.top()[0]){this.lo.push(e);this.side.set(id,0);this.ls++}else{this.hi.push(e);this.side.set(id,1);this.hs++}
-  this.q.push(e);this.bal();if(this.q.length>this.W){const o=this.q.shift();this.dead.add(o[1]);this.side.get(o[1])==0?this.ls--:this.hs--;this.side.delete(o[1]);this.bal()}
-  this.prune(this.lo);this.prune(this.hi);const n=this.ls+this.hs;return n%2?this.lo.top()[0]:(this.lo.top()[0]+this.hi.top()[0])/2}}
-/* ===== HashMap.hpp: SensorHashMap (DJB2, linear probing, thresholds) ===== */
-class SensorHashMap{constructor(){this.cap=11;this.t=Array.from({length:11},()=>({state:0,id:'',s:null}));this.used=0}
- hash(id){let v=5381n;for(const ch of id)v=(v*33n+BigInt(ch.charCodeAt(0)))&0xFFFFFFFFFFFFFFFFn;return Number(v%11n)}
- find(id){const st=this.hash(id);for(let k=0;k<this.cap;k++){const i=(st+k)%this.cap;if(this.t[i].state==0)return -1;if(this.t[i].state==1&&this.t[i].id==id)return i}return -1}
- addSensor(id,low,high){if(low>high||this.find(id)>=0||this.used==this.cap)return false;const st=this.hash(id);
-  for(let k=0;k<this.cap;k++){const i=(st+k)%this.cap;if(this.t[i].state!=1){this.t[i]={state:1,id,s:{n:0,sum:0,min:0,max:0,lo:low,hi:high,alarm:false}};this.used++;return true}}return false}
- setThresholds(id,low,high){const i=this.find(id);if(i<0||low>high)return false;this.t[i].s.lo=low;this.t[i].s.hi=high;return true}
- addReading(id,v){const i=this.find(id);if(i<0)return null;const d=this.t[i].s;if(!d.n){d.min=d.max=v}else{if(v<d.min)d.min=v;if(v>d.max)d.max=v}d.n++;d.sum+=v;d.alarm=v<d.lo||v>d.hi;return d.alarm}
- get(id){const i=this.find(id);return i<0?null:this.t[i].s}}
-/* ===== HuffmanTree.hpp: static node pool + index-based min-heap ===== */
-class HuffmanMinHeap{constructor(){this.h=new Array(64);this.n=0}
- down(i,p){let s=i,l=2*i+1,r=2*i+2;if(l<this.n&&p[this.h[l]].frequency<p[this.h[s]].frequency)s=l;if(r<this.n&&p[this.h[r]].frequency<p[this.h[s]].frequency)s=r;if(s!=i){[this.h[i],this.h[s]]=[this.h[s],this.h[i]];this.down(s,p)}}
- up(i,p){while(i>0){const q=(i-1)>>1;if(p[this.h[q]].frequency<=p[this.h[i]].frequency)break;[this.h[i],this.h[q]]=[this.h[q],this.h[i]];i=q}}
- push(x,p){if(this.n>=64)return false;this.h[this.n]=x;this.up(this.n,p);this.n++;return true}
- pop(p){if(!this.n)return NULLI;const r=this.h[0];this.h[0]=this.h[this.n-1];this.n--;if(this.n)this.down(0,p);return r}}
-class HuffmanTree{constructor(){this.pool=[];this.root=NULLI}
- create(sym,f,l=NULLI,r=NULLI){if(this.pool.length>=128)return NULLI;this.pool.push({symbol:sym,frequency:f,leftIdx:l,rightIdx:r});return this.pool.length-1}
- buildTree(sy,fr,n){this.pool=[];this.root=NULLI;if(!n||n>64)return false;const h=new HuffmanMinHeap();
-  for(let i=0;i<n;i++){const x=this.create(sy[i],fr[i]);if(x==NULLI||!h.push(x,this.pool))return false}
-  while(h.n>1){const a=h.pop(this.pool),b=h.pop(this.pool),p=this.create(-1,this.pool[a].frequency+this.pool[b].frequency,a,b);if(p==NULLI||!h.push(p,this.pool))return false}
-  this.root=h.pop(this.pool);return this.root!=NULLI}}
-/* ===== DeltaEncoder.cpp: first sample raw, then int16 differences ===== */
-class DeltaEncoder{constructor(){this.reset()}reset(){this.last=0;this.first=true}
- encodeSample(x){if(this.first){this.first=false;this.last=x;return x}const d=i16(x-this.last);this.last=x;return d}
- encodeBuffer(inp,n){const o=[];for(let i=0;i<n;i++)o.push(this.encodeSample(inp[i]));return o}}
-/* ===== TelemetryCompressor.hpp: delta then Huffman, size accounting ===== */
-class TelemetryCompressor{constructor(){this.de=new DeltaEncoder();this.tree=new HuffmanTree();this.dropped=0}
- bits(i,d){const p=this.tree.pool;if(i==NULLI)return 0;const n=p[i];if(n.leftIdx==NULLI&&n.rightIdx==NULLI)return(d==0?1:d)*n.frequency;return this.bits(n.leftIdx,d+1)+this.bits(n.rightIdx,d+1)}
- codes(){const c=new Map(),p=this.tree.pool;const w=(i,s)=>{const n=p[i];if(n.leftIdx==NULLI){c.set(n.symbol,s||'0');return}w(n.leftIdx,s+'0');w(n.rightIdx,s+'1')};if(this.tree.root!=NULLI)w(this.tree.root,'');return c}
- compress(raw,count){if(count>128)count=128;this.de.reset();const dl=this.de.encodeBuffer(raw,count),sy=[],fr=[];this.dropped=0;
-  for(let i=0;i<count;i++){const j=sy.indexOf(dl[i]);if(j>=0)fr[j]++;else if(sy.length<64){sy.push(dl[i]);fr.push(1)}else this.dropped++}
-  this.tree.buildTree(sy,fr,sy.length);const bits=this.bits(this.tree.root,0),rb=count*2;let by=Math.ceil(bits/8)||1;
-  return{count,unique:sy.length,rawBytes:rb,bits,bytes:by,ratio:rb/by,deltas:dl,dropped:this.dropped,nodes:this.tree.pool.length}}}
+/* Telemetry engine: line-by-line JavaScript ports of the project's C++ headers.
+   Each class names the header it mirrors. Verified against the C++ build (see tests). */
 
-/* ================= page logic ================= */
-const NAMES=['TEMP-0','ACCEL-1','VOLT-2'],PRE={csv:[[240,260],[900,1150],[3280,3310]],gen:[[235,265],[900,1150],[3200,3400]]};
-const CTL=[['W','Filter window',3,41,7,2],['cap','Ring capacity',4,64,16,1],['wake','Main loop wakes every',1,32,8,1],['pol','When ring is full',[['OVERWRITE_OLDEST','overwrite oldest'],['DROP_NEWEST','drop newest']]],['B','Compression block',8,128,32,8],['PL','Packet payload (B)',4,32,12,1],['Q','Queue capacity',1,64,16,1],['R','Radio: 1 packet / ticks',1,32,4,1]];
-$('ctl').innerHTML=CTL.map(c=>c.length==2+0||Array.isArray(c[2])?`<div class="row"><label for="${c[0]}">${c[1]}</label><select id="${c[0]}">${c[2].map(o=>`<option value="${o[0]}">${o[1]}</option>`).join('')}</select></div>`:`<div class="row"><label for="${c[0]}">${c[1]}</label><span><input type="range" id="${c[0]}" min="${c[2]}" max="${c[3]}" value="${c[4]}" step="${c[5]}"><output id="o_${c[0]}">${c[4]}</output></span></div>`).join('');
-let sel=0,lim=PRE.csv.map(x=>x.slice()),dsPrev='csv',D=null;
+// ---- CircularBuffer.hpp --------------------------------------------------
+class CircularBuffer {
+  constructor(n, overwriteOldest) { this.n = n; this.a = new Array(n); this.head = 0; this.count = 0; this.overwrite = !!overwriteOldest; }
+  push(v) {
+    if (this.count === this.n) {
+      if (!this.overwrite) return false;            // DROP_NEWEST
+      this.a[this.head] = v; this.head = (this.head + 1) % this.n; return true; // OVERWRITE_OLDEST
+    }
+    this.a[(this.head + this.count) % this.n] = v; this.count++; return true;
+  }
+  pop() { if (this.count === 0) return null; const v = this.a[this.head]; this.head = (this.head + 1) % this.n; this.count--; return v; }
+  isFull() { return this.count === this.n; }
+  size() { return this.count; }
+}
 
-function plot(cv,o){const d=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;cv.width=W*d;cv.height=H*d;const g=cv.getContext('2d');g.setTransform(d,0,0,d,0,0);
- const cs=getComputedStyle(document.documentElement),C=n=>cs.getPropertyValue(n).trim(),L=46,R=8,T=8,Bm=22;let a=1e18,b=-1e18;const ex=v=>{if(v<a)a=v;if(v>b)b=v};
- o.s.forEach(s=>s.y.forEach(ex));(o.hl||[]).forEach(h=>ex(h));if(o.band){o.band.lo.forEach(ex);o.band.hi.forEach(ex)}if(a==b){a--;b++}const p=(b-a)*.06;a-=p;b+=p;
- const X=x=>L+(x-o.x0)/Math.max(1,o.x1-o.x0)*(W-L-R),Y=y=>T+(1-(y-a)/(b-a))*(H-T-Bm);g.font='11px "IBM Plex Sans",sans-serif';g.lineWidth=1;
- for(let i=0;i<=4;i++){const y=a+(b-a)*i/4,py=Y(y);g.strokeStyle=C('--line');g.beginPath();g.moveTo(L,py);g.lineTo(W-R,py);g.stroke();g.fillStyle=C('--mut');g.textAlign='right';g.fillText(Math.round(y),L-6,py+4)}
- g.textAlign='left';g.fillText(o.x0,L,H-6);g.textAlign='right';g.fillText(o.x1,W-R,H-6);
- if(o.band&&o.band.x.length){g.fillStyle=C('--band');g.beginPath();o.band.x.forEach((x,i)=>g[i?'lineTo':'moveTo'](X(x),Y(o.band.hi[i])));for(let i=o.band.x.length-1;i>=0;i--)g.lineTo(X(o.band.x[i]),Y(o.band.lo[i]));g.fill()}
- (o.hl||[]).forEach(y=>{g.strokeStyle=C('--bad');g.setLineDash([5,4]);g.beginPath();g.moveTo(L,Y(y));g.lineTo(W-R,Y(y));g.stroke();g.setLineDash([])});
- o.s.forEach(s=>{g.strokeStyle=C(s.c);g.lineWidth=s.w;g.beginPath();s.x.forEach((x,i)=>g[i?'lineTo':'moveTo'](X(x),Y(s.y[i])));g.stroke()});
- (o.dots||[]).forEach(q=>{g.fillStyle=C('--bad');g.beginPath();g.arc(X(q[0]),Y(q[1]),3.5,0,7);g.fill()})}
+// ---- Deque.hpp + MonotonicDeque.hpp + SlidingWindow.hpp -------------------
+class MonotonicDeque {
+  constructor(W) { this.W = W; this.maxQ = []; this.minQ = []; this.nextId = 0; }
+  push(x) {
+    if (this.maxQ.length && this.maxQ[0].id + this.W <= this.nextId) this.maxQ.shift();
+    if (this.minQ.length && this.minQ[0].id + this.W <= this.nextId) this.minQ.shift();
+    while (this.maxQ.length && this.maxQ[this.maxQ.length - 1].val <= x) this.maxQ.pop();
+    this.maxQ.push({ id: this.nextId, val: x });
+    while (this.minQ.length && this.minQ[this.minQ.length - 1].val >= x) this.minQ.pop();
+    this.minQ.push({ id: this.nextId, val: x });
+    this.nextId++;
+  }
+  getMax() { return this.maxQ[0].val; }
+  getMin() { return this.minQ[0].val; }
+}
+class SlidingWindow {
+  constructor(W) { this.W = W; this.mono = new MonotonicDeque(W); this.win = []; this.sum = 0; this.count = 0; }
+  add(x) {
+    if (this.win.length === this.W) this.sum -= this.win.shift();
+    this.win.push(x); this.sum += x; this.mono.push(x); this.count++;
+  }
+  getMax() { return this.mono.getMax(); }
+  getMin() { return this.mono.getMin(); }
+  getAverage() { return this.win.length ? this.sum / this.win.length : 0; }
+}
 
-function simulate(P){
- const gen=P.ds=='gen',T=gen?900:60,smp=new Sampler(),A=P.pol;
- const src=gen?[SignalSource.noisy(250,3,40,2463534242),SignalSource.noisy(1000,6,300,99),SignalSource.ramp(3300,-1)]:[0,1,2].map(i=>SignalSource.fromCsv(CSV,i));
- [0,1,2].forEach(i=>smp.addChannel(i,gen?[2,0,3][i]:0,src[i],P.cap,A));
- const map=new SensorHashMap();NAMES.forEach((n,i)=>map.addSensor(n,lim[i][0],lim[i][1]));
- const ch=[0,1,2].map(()=>({sw:new SlidingWindow(P.W),md:new Median(P.W),t:[],raw:[],med:[],avg:[],lo:[],hi:[],evR:0,evF:0,oR:false,oF:false}));const log=[];
- const drain=()=>smp.ch.forEach((c,i)=>{let e,k=ch[i];while((e=c.buf.pop())!==null){k.sw.add(e.v);const m=k.md.add(e.v),f=k.sw.ready()?m:e.v;
-  k.t.push(e.t);k.raw.push(e.v);k.med.push(m);k.avg.push(k.sw.getAverage());k.hi.push(k.sw.getMax());k.lo.push(k.sw.getMin());
-  const rA=e.v<lim[i][0]||e.v>lim[i][1],al=map.addReading(NAMES[i],f);if(rA&&!k.oR)k.evR++;k.oR=rA;if(al&&!k.oF){k.evF++;log.push({t:e.t,n:NAMES[i],v:Math.round(f)})}k.oF=al}});
- for(let t=0;t<T;t++){smp.tick();if((t+1)%P.wake==0||t==T-1)drain()}
- // compression per channel and block, then packets into the queue
- const tc=new TelemetryCompressor(),rows=[],blocks=[];let first=null,raw=0,tx=0,payload=0;
- ch.forEach((k,i)=>{const dat=P.cmp=='med'?k.med.map(Math.round):k.raw;let r=0,by=0,u=0,dr=0,cb=0;
-  for(let s=0;s<dat.length;s+=P.B){const bl=dat.slice(s,s+P.B),st=tc.compress(bl,bl.length),book=st.unique*3+1;if(!first)first={st,codes:tc.codes()};
-   r+=st.rawBytes;by+=st.bytes;cb+=book;u+=st.unique;dr+=st.dropped;blocks.push({t:k.t[Math.min(s+P.B,dat.length)-1],bytes:st.bytes+book})}
-  rows.push({n:NAMES[i],r,by,cb,dr,ratio:r/(by+cb),pr:r/Math.max(1,by)});raw+=r;payload+=by;tx+=by+cb});
- blocks.sort((a,b)=>a.t-b.t);const q=new Queue(P.Q),dep=[];let sent=0,drop=0,peak=0,tot=0,tk=0,bi=0;blocks.forEach(b=>b.n=Math.ceil(b.bytes/P.PL));tot=blocks.reduce((a,b)=>a+b.n,0);
- for(;(tk<T||q.size())&&tk<100000;tk++){while(bi<blocks.length&&blocks[bi].t<=tk){for(let k=0;k<blocks[bi].n;k++)if(!q.enqueue(1))drop++;bi++}
-  if(tk%P.R==0&&q.dequeue()!==null)sent++;dep.push(q.size());peak=Math.max(peak,q.size())}
- return{P,T,smp,map,ch,log,rows,first,raw,tx,payload,dep,sent,drop,peak,tot,tk,tc,csvBad:src[0].csv?src[0].csv.bad:0}}
+// ---- MinMaxHeap.hpp : Heap with lazy deletion + RunningMedian -------------
+const MAX_WINDOW = 7, HEAP_CAPACITY = 2 * MAX_WINDOW;
+class Heap {
+  constructor(isMax) { this.isMax = isMax; this.data = new Array(HEAP_CAPACITY); this.size = 0; this.goneCount = 0; this.oldestValidId = 0; }
+  insert(value, id) {
+    if (this.size === HEAP_CAPACITY) { this.removeAllGone(); if (this.size === HEAP_CAPACITY) return false; }
+    this.data[this.size] = { value, id };
+    this.siftUp(this.size); this.size++; return true;
+  }
+  top() { this.removeGoneFromTop(); return this.data[0]; }
+  extractTop() { this.removeGoneFromTop(); const t = this.data[0]; this.removeRoot(); return t; }
+  markGone(newOldest) { this.oldestValidId = newOldest; this.goneCount++; }
+  validSize() { return this.size - this.goneCount; }
+  empty() { return this.validSize() === 0; }
+  isGone(i) { return this.data[i].id < this.oldestValidId; }
+  belongsAbove(a, b) { return this.isMax ? this.data[a].value > this.data[b].value : this.data[a].value < this.data[b].value; }
+  swap(a, b) { const t = this.data[a]; this.data[a] = this.data[b]; this.data[b] = t; }
+  siftUp(i) { while (i > 0 && this.belongsAbove(i, (i - 1) >> 1)) { this.swap(i, (i - 1) >> 1); i = (i - 1) >> 1; } }
+  siftDown(i) {
+    for (;;) {
+      let best = i; const l = 2 * i + 1, r = 2 * i + 2;
+      if (l < this.size && this.belongsAbove(l, best)) best = l;
+      if (r < this.size && this.belongsAbove(r, best)) best = r;
+      if (best === i) return; this.swap(i, best); i = best;
+    }
+  }
+  removeRoot() { this.size--; if (this.size > 0) { this.data[0] = this.data[this.size]; this.siftDown(0); } }
+  removeGoneFromTop() { while (this.size > 0 && this.isGone(0)) { this.removeRoot(); this.goneCount--; } }
+  removeAllGone() {
+    let kept = 0;
+    for (let i = 0; i < this.size; i++) if (!this.isGone(i)) this.data[kept++] = this.data[i];
+    this.size = kept; this.goneCount = 0;
+    for (let i = Math.trunc(this.size / 2) - 1; i >= 0; i--) this.siftDown(i);
+  }
+}
+class RunningMedian {
+  constructor(w = 5) {
+    this.window = w < 1 ? 1 : (w > MAX_WINDOW ? MAX_WINDOW : w);
+    this.small = new Heap(true); this.big = new Heap(false);
+    this.inBig = new Array(MAX_WINDOW).fill(false); this.nextId = 0; this.oldestId = 0; this.count = 0;
+  }
+  add(value) {
+    if (this.count === this.window) {
+      if (this.inBig[this.oldestId % this.window]) this.big.markGone(this.oldestId + 1); else this.small.markGone(this.oldestId + 1);
+      this.oldestId++; this.count--;
+    }
+    let goesSmall;
+    if (!this.small.empty()) goesSmall = value <= this.small.top().value;
+    else if (!this.big.empty()) goesSmall = value <= this.big.top().value;
+    else goesSmall = true;
+    if (goesSmall) this.small.insert(value, this.nextId); else this.big.insert(value, this.nextId);
+    this.inBig[this.nextId % this.window] = !goesSmall;
+    this.nextId++; this.count++;
+    this.rebalance();
+  }
+  median() {
+    const s = this.small.validSize(), b = this.big.validSize();
+    if (s > b) return this.small.top().value;
+    if (b > s) return this.big.top().value;
+    return (this.small.top().value + this.big.top().value) / 2;
+  }
+  rebalance() {
+    while (this.small.validSize() > this.big.validSize() + 1) { const e = this.small.extractTop(); this.big.insert(e.value, e.id); this.inBig[e.id % this.window] = true; }
+    while (this.big.validSize() > this.small.validSize() + 1) { const e = this.big.extractTop(); this.small.insert(e.value, e.id); this.inBig[e.id % this.window] = false; }
+  }
+}
 
-function render(){
- const P={ds:$('ds').value,cmp:$('cmp').value};CTL.forEach(c=>P[c[0]]=c[0]=='pol'?$('pol').value:V(c[0]));CTL.forEach(c=>{const o=$('o_'+c[0]);if(o)o.textContent=V(c[0])});
- if(P.ds!=dsPrev){lim=PRE[P.ds].map(x=>x.slice());dsPrev=P.ds}
- D=simulate(P);const{ch,map,rows,first}=D,cut=1-D.tx/D.raw;
- const tsec=V('tsec')||1,mon=2592000/(D.T*tsec),devs=V('dev'),price=V('price'),rawM=D.raw*mon,txM=D.tx*mon,saveMB=(rawM-txM)*devs/1e6,saveUSD=saveMB*price;
- const fa=ch.reduce((a,k)=>a+Math.max(0,k.evR-k.evF),0),al=ch.reduce((a,k)=>a+k.evF,0);
- $('hl').textContent=`Send ${Math.round(cut*100)}% less data over the radio`;
- $('hp').textContent=`Across ${devs.toLocaleString()} devices that is about ${Math.round(saveMB).toLocaleString()} MB and $${Math.round(saveUSD).toLocaleString()} saved every month, with every sample delivered losslessly and ${fa} false alarm${fa==1?'':'s'} filtered out in this run.`;
- $('kpis').innerHTML=[[(D.raw/D.tx).toFixed(1)+'x','compression incl. codebooks'],[al,'real alarms raised'],[fa,'false alarms avoided'],[Math.round(100*D.sent/Math.max(1,D.tot))+'%','packets delivered']].map(k=>`<div><b>${k[0]}</b><span>${k[1]}</span></div>`).join('');
- // sensor table
- $('stab').innerHTML='<tr><th>Sensor</th><th>Hash slot</th><th class="l">Status</th><th>Readings</th><th>Mean</th><th>Min</th><th>Max</th><th>Low limit</th><th>High limit</th><th>Ring losses</th></tr>'+NAMES.map((n,i)=>{const s=map.get(n),sl=map.find(n),h=map.hash(n);
-  return`<tr><td>${n}</td><td>${sl}${sl!=h?' (collided, hash '+h+')':''}</td><td class="l"><span class="pill ${s.alarm?'bad':'ok'}">${s.alarm?'ALARM':'OK'}</span></td><td>${s.n}</td><td>${s.n?(s.sum/s.n).toFixed(1):'-'}</td><td>${Math.round(s.min)}</td><td>${Math.round(s.max)}</td><td><input type="number" data-i="${i}" data-k="0" value="${lim[i][0]}"></td><td><input type="number" data-i="${i}" data-k="1" value="${lim[i][1]}"></td><td>${D.smp.ch[i].lost}</td></tr>`}).join('');
- $('tabs').innerHTML=NAMES.map((n,i)=>`<button data-t="${i}" aria-pressed="${i==sel}">${n}</button>`).join('');
- const k=ch[sel];$('chsub').textContent=`${k.raw.length} samples reached the filters. Median and average use a window of ${P.W}.`;
- const dots=[];let on=false;k.med.forEach((v,j)=>{const x=v<lim[sel][0]||v>lim[sel][1];if(x&&!on)dots.push([k.t[j],v]);on=x});
- plot($('c1'),{x0:0,x1:Math.max(1,D.T-1),s:[{x:k.t,y:k.raw,c:'--raw',w:1},{x:k.t,y:k.avg,c:'--amb',w:1.4},{x:k.t,y:k.med,c:'--acc',w:2}],band:{x:k.t,lo:k.lo,hi:k.hi},hl:lim[sel],dots});
- $('log').innerHTML=D.log.length?D.log.slice(-9).reverse().map(e=>`<li><b>${e.n}</b> out of range at tick ${e.t} (filtered value ${e.v})</li>`).join(''):'<li>No alarms in this run. Narrow a limit above to trigger one.</li>';
- // compression
- $('cmpsub').textContent=`Each block of ${P.B} samples is delta-encoded and Huffman-coded, split into ${P.PL}-byte packets, queued, and sent at one packet every ${P.R} tick${P.R>1?'s':''}.`;
- $('ctab').innerHTML='<tr><th>Sensor</th><th>Raw</th><th>Payload</th><th>+ Codebooks</th><th>Ratio</th></tr>'+rows.map(r=>`<tr><td>${r.n}</td><td>${r.r} B</td><td>${r.by} B</td><td>${r.cb} B</td><td>${r.ratio.toFixed(2)}x${r.dr?` <span class="pill bad">${r.dr} uncoded</span>`:''}</td></tr>`).join('')+`<tr><td><b>Total</b></td><td>${D.raw} B</td><td>${D.payload} B</td><td>${D.tx-D.payload} B</td><td><b>${(D.raw/D.tx).toFixed(2)}x</b></td></tr>`;
- const cr=[...first.codes].map(([s,c])=>[s,c]).sort((a,b)=>a[1].length-b[1].length);
- $('codes').innerHTML='<tr><th>First block: delta</th><th>Code</th></tr>'+cr.slice(0,7).map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')+(cr.length>7?`<tr><td colspan="2">+ ${cr.length-7} more symbols</td></tr>`:'');
- $('cst').innerHTML=[['Packets sent',D.sent+' of '+D.tot,D.drop?'bad':'ok'],['Packets dropped',D.drop+(D.drop?' (queue full, raise capacity or radio speed)':''),D.drop?'bad':'ok'],['Peak queue depth',D.peak+' of '+P.Q,''],['Last packet leaves at tick',D.tk,'']].map(s=>`<div class="st ${s[2]}"><b>${s[1]}</b><span>${s[0]}</span></div>`).join('');
- plot($('c2'),{x0:0,x1:Math.max(1,D.dep.length-1),s:[{x:D.dep.map((_,i)=>i),y:D.dep,c:'--acc',w:1.6}],hl:[P.Q]});
- // memory
- const idx=P.cap<=255?1:2,W=P.W,perCh=(P.cap*2+2*idx+40)+(W*8+28)+(2*(W*16+12)+8)+(2*W*8+W),
- m=[['Sampler: 3 channels (ring buffer + source + flags)',3*(P.cap*2+2*idx+40)],['SlidingWindow average: 3 × (W × 8 B)',3*(W*8+28)],['MonotonicDeque min/max: 3 × (2 × W × 16 B)',3*(2*(W*16+12)+8)],['Median heaps: 3 × (2 × W × 8 B), planned',3*(2*W*8+W)],['SensorHashMap: 11 slots × 88 B',968],['HuffmanTree pool + heap',835],['Delta encoder + compressor arrays',515],['Packet queue: '+P.Q+' × '+P.PL+' B',P.Q*P.PL+2*idx]],TOT=m.reduce((a,b)=>a+b[1],0);
- $('mem').innerHTML='<tr><th>Component</th><th>Bytes</th></tr>'+m.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td></tr>`).join('')+`<tr><td><b>Total</b></td><td><b>${TOT} B</b></td></tr>`;
- $('fits').innerHTML=[['Arduino Uno',2048],['Arduino Mega',8192],['STM32F103',20480],['ESP32',520192]].map(b=>`<span class="pill ${TOT<=b[1]?'ok':'bad'}">${b[0]}: ${TOT<=b[1]?'fits':'too big'}</span>`).join('');
- // files map
- const coll=NAMES.filter((n,i)=>map.find(n)!=map.hash(n)).length;
- $('files').innerHTML='<tr><th>File</th><th class="l">What it drives on this page</th><th class="l">Live value</th></tr>'+[
- ['CircularBuffer.hpp','Per-sensor sample buffers with both overflow policies',D.smp.ch.reduce((a,c)=>a+c.lost,0)+' samples lost to overflow'],
- ['Queue.hpp','Outgoing radio packet queue','peak '+D.peak+'/'+P.Q+', '+D.drop+' dropped'],
- ['SignalSource.hpp','CSV parsing and generated signals (Xorshift32)',D.csvBad+' malformed CSV lines'],
- ['Sampler.hpp','Fixed-rate sampling of 3 channels, status flags','flags: '+D.smp.ch.map(c=>c.flags).join(', ')],
- ['Deque.hpp','Storage behind the window and the min/max queues',(2*W)+' entries per channel'],
- ['MonotonicDeque.hpp','Min–max band on the chart','O(1) amortized per sample'],
- ['SlidingWindow.hpp','Moving average line and window readiness',ch[sel].raw.length?ch[sel].avg[ch[sel].avg.length-1].toFixed(1)+' now':'-'],
- ['HashMap.hpp','Sensor status table and alarms',map.used+'/11 slots, '+coll+' collision'+(coll==1?'':'s')],
- ['HuffmanTree.hpp','Code table and size accounting',first.st.nodes+' nodes in first block'],
- ['DeltaEncoder.cpp','Pre-conditioning before Huffman','first block: '+first.st.deltas.slice(0,5).join(', ')+' …'],
- ['TelemetryCompressor.hpp','Compression ratios per sensor',(D.raw/D.tx).toFixed(2)+'x overall'],
- ['Median filter (two heaps)','Spike removal. Not yet in the C++ files',D.ch.reduce((a,k)=>a+Math.max(0,k.evR-k.evF),0)+' false alarms avoided']].map(r=>`<tr><td>${r[0]}</td><td class="l">${r[1]}</td><td class="l">${r[2]}</td></tr>`).join('')}
-document.addEventListener('input',e=>{if(e.target.dataset.k===undefined)render()});
-document.addEventListener('change',e=>{const t=e.target;if(t.dataset.k!==undefined){lim[+t.dataset.i][+t.dataset.k]=+t.value;render()}});
-document.addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b){sel=+b.dataset.t;render()}});
-$('bench').onclick=()=>{$('bench').textContent='Running…';setTimeout(()=>{const N=10000,g=new Xorshift32(7),d=Array.from({length:N},()=>g.next()%1000),rows=[];
- for(const w of[8,32,128,512,2048]){let t0=performance.now();const m=new MonotonicDeque(w);let s=0;for(const x of d){m.push(x);s+=m.getMax()-m.getMin()}const t1=performance.now()-t0;
-  t0=performance.now();const buf=[];let s2=0;for(const x of d){buf.push(x);if(buf.length>w)buf.shift();let M=-1e9,n=1e9;for(let i=0;i<buf.length;i++){if(buf[i]>M)M=buf[i];if(buf[i]<n)n=buf[i]}s2+=M-n}const t2=performance.now()-t0;
-  rows.push(`<tr><td>${w}</td><td>${t1.toFixed(1)} ms</td><td>${t2.toFixed(1)} ms</td><td>${(t2/Math.max(t1,.01)).toFixed(0)}x</td></tr>`)}
- $('btab').innerHTML='<tr><th>Window</th><th>Deque</th><th>Naive</th><th>Speedup</th></tr>'+rows.join('');$('bench').textContent='Run again'},30)};
-addEventListener('resize',()=>{clearTimeout(window._r);window._r=setTimeout(render,120)});
-render();
-</script></body></html>
+// ---- HashMap.hpp : SensorHashMap (DJB2, linear probing, 11 slots) ---------
+class SensorHashMap {
+  constructor() { this.cap = 11; this.table = Array.from({ length: 11 }, () => ({ state: 0, id: '', stats: null })); this.used = 0; }
+  hash(id) { let v = 5381n; for (const ch of id) v = (v * 33n + BigInt(ch.charCodeAt(0))) & 0xFFFFFFFFFFFFFFFFn; return Number(v % 11n); }
+  findIndex(id) {
+    if (!id || id.length > 19) return -1;
+    const start = this.hash(id);
+    for (let s = 0; s < this.cap; s++) {
+      const i = (start + s) % this.cap, e = this.table[i];
+      if (e.state === 0) return -1;
+      if (e.state === 1 && e.id === id) return i;
+    }
+    return -1;
+  }
+  addSensor(id, low, high) {
+    if (low > high || !id || id.length > 19 || this.findIndex(id) !== -1 || this.used === this.cap) return false;
+    const start = this.hash(id);
+    for (let s = 0; s < this.cap; s++) {
+      const i = (start + s) % this.cap;
+      if (this.table[i].state !== 1) {
+        this.table[i] = { state: 1, id, stats: { sampleCount: 0, sum: 0, minimum: 0, maximum: 0, lowThreshold: low, highThreshold: high, alarmActive: false } };
+        this.used++; return true;
+      }
+    }
+    return false;
+  }
+  get(id) { const i = this.findIndex(id); return i < 0 ? null : this.table[i].stats; }
+  addReading(id, value) {
+    const i = this.findIndex(id); if (i < 0) return null;
+    const d = this.table[i].stats;
+    if (d.sampleCount === 0) { d.minimum = value; d.maximum = value; }
+    else { if (value < d.minimum) d.minimum = value; if (value > d.maximum) d.maximum = value; }
+    d.sampleCount++; d.sum += value;
+    d.alarmActive = value < d.lowThreshold || value > d.highThreshold;
+    return d.alarmActive;
+  }
+}
+
+// ---- DeltaEncoder.hpp ------------------------------------------------------
+class DeltaEncoder {
+  constructor() { this.last = 0; this.first = true; }
+  encode(cur) {
+    if (this.first) { this.first = false; this.last = cur; return cur; }
+    const d = ((cur - this.last) << 16) >> 16;      // int16_t wrap-around, as in C++
+    this.last = cur; return d;
+  }
+}
+
+// ---- HuffmanTree.hpp + TelemetryCompressor.hpp ----------------------------
+const NULL_INDEX = 0xFF, MAX_SYMBOLS = 64;
+class HuffMinHeap {
+  constructor() { this.a = []; }
+  push(idx, pool) {
+    if (this.a.length >= MAX_SYMBOLS) return false;
+    this.a.push(idx); let i = this.a.length - 1;
+    while (i > 0) { const p = (i - 1) >> 1; if (pool[this.a[p]].freq <= pool[this.a[i]].freq) break; [this.a[i], this.a[p]] = [this.a[p], this.a[i]]; i = p; }
+    return true;
+  }
+  pop(pool) {
+    if (!this.a.length) return NULL_INDEX;
+    const root = this.a[0]; const last = this.a.pop();
+    if (this.a.length) { this.a[0] = last; this.down(0, pool); }
+    return root;
+  }
+  down(i, pool) {
+    const n = this.a.length; let s = i; const l = 2 * i + 1, r = 2 * i + 2;
+    if (l < n && pool[this.a[l]].freq < pool[this.a[s]].freq) s = l;
+    if (r < n && pool[this.a[r]].freq < pool[this.a[s]].freq) s = r;
+    if (s !== i) { [this.a[i], this.a[s]] = [this.a[s], this.a[i]]; this.down(s, pool); }
+  }
+  size() { return this.a.length; }
+}
+function buildHuffman(symbols, freqs) {
+  const pool = []; const heap = new HuffMinHeap();
+  for (let i = 0; i < symbols.length; i++) { pool.push({ sym: symbols[i], freq: freqs[i], l: NULL_INDEX, r: NULL_INDEX }); heap.push(pool.length - 1, pool); }
+  while (heap.size() > 1) {
+    const l = heap.pop(pool), r = heap.pop(pool);
+    pool.push({ sym: -1, freq: pool[l].freq + pool[r].freq, l, r }); heap.push(pool.length - 1, pool);
+  }
+  return { pool, root: heap.pop(pool) };
+}
+function compress(samples) {
+  const count = Math.min(samples.length, 128);
+  const enc = new DeltaEncoder(); const deltas = [];
+  for (let i = 0; i < count; i++) deltas.push(enc.encode(samples[i]));
+  const syms = [], freqs = [];
+  for (const d of deltas) { const j = syms.indexOf(d); if (j >= 0) freqs[j]++; else if (syms.length < MAX_SYMBOLS) { syms.push(d); freqs.push(1); } }
+  const { pool, root } = buildHuffman(syms, freqs);
+  const codes = {}; let totalBits = 0;
+  (function walk(i, code) {
+    const n = pool[i];
+    if (n.l === NULL_INDEX && n.r === NULL_INDEX) { const c = code || '0'; codes[n.sym] = c; totalBits += c.length * n.freq; return; }
+    walk(n.l, code + '0'); walk(n.r, code + '1');
+  })(root, '');
+  const rawBytes = count * 2; let bytes = Math.ceil(totalBits / 8); if (bytes === 0) bytes = 1;
+  const table = syms.map((s, i) => ({ sym: s, freq: freqs[i], code: codes[s] })).sort((a, b) => b.freq - a.freq || a.sym - b.sym);
+  return { samples: count, unique: syms.length, rawBytes, bits: totalBits, bytes, ratio: rawBytes / bytes, deltas, table };
+}
+
+// ---- CSV: mirrors CsvReader in SignalSource.hpp, plus the Member3 layout ---
+function parseCsv(text) {
+  const lines = text.split(/\r?\n/); let layout = 'tick,sensorId,value', bad = 0, started = false;
+  const rows = [];
+  for (const raw of lines) {
+    const line = raw.trim(); if (!line) continue;
+    if (/^[A-Za-z]/.test(line)) { if (!started) { layout = /^sensor/i.test(line) ? 'sensorId,timestamp,value' : 'tick,sensorId,value'; started = true; } continue; }
+    started = true;
+    const p = line.split(',').map(s => s.trim());
+    if (p.length !== 3 || p.some(s => !/^[+-]?\d+(\.\d+)?$/.test(s))) { bad++; continue; }
+    const a = +p[0], b = +p[1], v = +p[2];
+    const id = layout === 'sensorId,timestamp,value' ? a : b, t = layout === 'sensorId,timestamp,value' ? b : a;
+    if (!Number.isInteger(id) || id < 0 || id > 255) { bad++; continue; }
+    rows.push({ id, t, v });
+  }
+  const scale = rows.some(r => !Number.isInteger(r.v)) ? 100 : 1;
+  const by = new Map();
+  for (const r of rows) {
+    const x = Math.round(r.v * scale);
+    if (x < -32768 || x > 32767) { bad++; continue; }
+    if (!by.has(r.id)) by.set(r.id, []);
+    by.get(r.id).push(x);
+  }
+  const sensors = [...by.keys()].sort((a, b) => a - b).map(id => ({ id, values: by.get(id) }));
+  return { sensors, scale, bad, layout, rows: rows.length };
+}
+
+// ---- Sampler.hpp / pipeline ------------------------------------------------
+const PRESET = { 1: ['TEMP', 1500, 3000], 2: ['VOLT', 300, 350], 3: ['ACCEL', 50, 150] };
+function defaultLimits(vals, scale) {
+  const s = [...vals].sort((a, b) => a - b), q = p => s[Math.min(s.length - 1, Math.floor(p * (s.length - 1)))];
+  const lo = q(0.1), hi = q(0.9), span = (hi - lo) || Math.max(1, Math.abs(hi) * 0.05);
+  return [Math.round(lo - span * 0.5), Math.round(hi + span * 0.5)];
+}
+function pipeline(parsed, cfg) {
+  const out = [];
+  const maps = { raw: new SensorHashMap(), avg: new SensorHashMap(), med: new SensorHashMap() };
+  const sensors = parsed.sensors.slice(0, 11);
+  sensors.forEach(s => {
+    s.name = (PRESET[s.id] && parsed.scale === 100 ? PRESET[s.id][0] : 'S') + '-' + s.id;
+    const lim = cfg.limits && cfg.limits[s.id] ? cfg.limits[s.id] : (PRESET[s.id] && parsed.scale === 100 ? [PRESET[s.id][1], PRESET[s.id][2]] : defaultLimits(s.values, parsed.scale));
+    s.low = lim[0]; s.high = lim[1];
+    for (const k in maps) maps[k].addSensor(s.name, s.low, s.high);
+  });
+  const bufs = sensors.map(() => new CircularBuffer(cfg.bufN, true));
+  const wins = sensors.map(() => new SlidingWindow(cfg.avgW));
+  const meds = sensors.map(() => new RunningMedian(cfg.medW));
+  const res = sensors.map(s => ({ id: s.id, name: s.name, low: s.low, high: s.high, raw: [], avg: [], median: [], wmin: [], wmax: [], aRaw: [], aAvg: [], aMed: [] }));
+  const longest = Math.max(0, ...sensors.map(s => s.values.length));
+  let ticks = 0;
+  for (let t = 0; t < longest; t++) {            // Sampler::tick(): one sample per channel per tick
+    ticks++;
+    sensors.forEach((s, i) => {
+      if (t >= s.values.length) return;
+      bufs[i].push(s.values[t]);
+      let v; while ((v = bufs[i].pop()) !== null) {   // consumer drains the ring buffer
+        wins[i].add(v); meds[i].add(v);
+        const r = res[i], avg = wins[i].getAverage(), med = meds[i].median();
+        r.raw.push(v); r.avg.push(avg); r.median.push(med); r.wmin.push(wins[i].getMin()); r.wmax.push(wins[i].getMax());
+        r.aRaw.push(maps.raw.addReading(s.name, v) ? 1 : 0);
+        r.aAvg.push(maps.avg.addReading(s.name, avg) ? 1 : 0);
+        r.aMed.push(maps.med.addReading(s.name, med) ? 1 : 0);
+      }
+    });
+  }
+  res.forEach(r => {
+    r.alarms = { raw: r.aRaw.reduce((a, b) => a + b, 0), avg: r.aAvg.reduce((a, b) => a + b, 0), med: r.aMed.reduce((a, b) => a + b, 0) };
+    const st = maps.avg.get(r.name); r.stats = { mean: st.sampleCount ? st.sum / st.sampleCount : 0, min: st.minimum, max: st.maximum, count: st.sampleCount };
+    r.comp = compress(r.raw);
+  });
+  return { sensors: res, ticks, scale: parsed.scale, bad: parsed.bad };
+}
+
+// ---- Queue.hpp + radio link -------------------------------------------------
+function radioSim(res, o) {
+  // every `batch` ticks each sensor produces a batch; its bytes are split into packets; link sends 1 packet per `tpp` ticks
+  const run = mode => {
+    const q = new CircularBuffer(o.cap, false); let sent = 0, dropped = 0, offered = 0, maxDepth = 0;
+    const longest = Math.max(...res.map(r => r.raw.length));
+    const total = Math.max(o.batch * Math.ceil(longest / o.batch) + o.cap * o.tpp + 10, 40);
+    for (let t = 0; t < total; t++) {
+      if (t % o.batch === 0 && t / o.batch * o.batch < longest) {
+        const b = t / o.batch;
+        res.forEach(r => {
+          const chunk = r.raw.slice(b * o.batch, (b + 1) * o.batch); if (!chunk.length) return;
+          const bytes = mode === 'raw' ? chunk.length * 2 : compress(chunk).bytes;
+          const pk = Math.ceil(bytes / o.payload);
+          for (let k = 0; k < pk; k++) { offered++; if (!q.push(1)) dropped++; }
+        });
+      }
+      if (t % o.tpp === 0) { if (q.pop() !== null) sent++; }
+      if (q.size() > maxDepth) maxDepth = q.size();
+    }
+    return { offered, sent, dropped, maxDepth, left: q.size() };
+  };
+  return { raw: run('raw'), compressed: run('comp') };
+}
+
+
+
+const SAMPLE_CSV = "sensorId,timestamp,value\n1,0,22.0\n2,0,3.3\n3,0,0.98\n1,500,22.1\n2,500,3.31\n3,500,1.0\n1,1000,22.2\n2,1000,3.32\n3,1000,0.99\n1,1500,22.2\n2,1500,3.3\n3,1500,0.98\n1,2000,22.1\n2,2000,3.31\n3,2000,1.0\n1,2500,22.2\n2,2500,3.32\n3,2500,0.99\n1,3000,85.0\n2,3000,3.3\n3,3000,0.98\n1,3500,22.4\n2,3500,3.31\n3,3500,1.0\n1,4000,22.5\n2,4000,3.32\n3,4000,0.99\n1,4500,22.5\n2,4500,0.2\n3,4500,0.98\n1,5000,22.4\n2,5000,3.31\n3,5000,1.0\n1,5500,22.5\n2,5500,3.32\n3,5500,0.99\n1,6000,22.5\n2,6000,3.3\n3,6000,0.98\n1,6500,-10.0\n2,6500,3.31\n3,6500,1.0\n1,7000,22.8\n2,7000,3.32\n3,7000,0.99\n1,7500,22.8\n2,7500,3.3\n3,7500,0.98\n1,8000,22.8\n2,8000,3.31\n3,8000,1.95\n1,8500,22.8\n2,8500,3.32\n3,8500,0.99\n1,9000,22.8\n2,9000,3.3\n3,9000,0.98\n1,9500,23.0\n2,9500,3.31\n3,9500,1.0";
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const S = { sel: 0, upto: null, show: { raw: 1, avg: 1, median: 1, wmin: 0, wmax: 0 }, limits: {}, res: null, parsed: null, timer: null };
+const COL = { raw: 'var(--raw)', avg: 'var(--avg)', median: 'var(--med)', wmin: 'var(--min)', wmax: 'var(--max)' };
+const NAME = { raw: 'raw', avg: 'moving average', median: 'median', wmin: 'window min', wmax: 'window max' };
+const num = (id, d) => { const v = parseFloat($('#' + id).value); return Number.isFinite(v) ? v : d; };
+const fmt = (v, sc) => (v / sc).toFixed(sc === 100 ? 2 : 0);
+
+function readCfg() {
+  return { avgW: Math.max(2, Math.min(64, Math.trunc(num('avgW', 5)))), medW: +$('#medW').value, bufN: Math.max(1, Math.trunc(num('bufN', 16))), limits: S.limits };
+}
+function run() {
+  S.parsed = parseCsv($('#csv').value);
+  const p = S.parsed;
+  if (!p.sensors.length) { $('#parseNote').textContent = 'No valid rows found. ' + p.bad + ' bad line(s).'; S.res = null; renderAll(); return; }
+  S.res = pipeline(p, readCfg());
+  if (S.sel >= S.res.sensors.length) S.sel = 0;
+  S.upto = null;
+  $('#parseNote').textContent = `Layout ${p.layout}; ${p.rows} rows, ${p.sensors.length} sensors, ${p.bad} bad lines skipped; values ${p.scale === 100 ? 'scaled x100 to 16-bit integers' : 'used as integers'}.`;
+  renderAll();
+}
+function renderAll() { renderTabs(); renderChart(); renderAlarms(); renderComp(); renderRadio(); renderSavings(); }
+
+/* ---------- chart ---------- */
+function chartSvg(series, o) {
+  const W = 760, H = 270, m = { l: 52, r: 12, t: 12, b: 26 }, n = series[0].v.length;
+  let all = []; series.forEach(s => all = all.concat(s.v)); all.push(o.low, o.high);
+  let lo = Math.min(...all), hi = Math.max(...all), pad = (hi - lo) * .06 || 1; lo -= pad; hi += pad;
+  const x = i => m.l + i * (W - m.l - m.r) / Math.max(1, o.total - 1), y = v => H - m.b - (v - lo) * (H - m.t - m.b) / (hi - lo);
+  let g = '';
+  for (let k = 0; k <= 4; k++) { const v = lo + (hi - lo) * k / 4; g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${m.l - 6}" y="${y(v) + 4}" text-anchor="end">${fmt(v, o.sc)}</text>`; }
+  for (let i = 0; i < o.total; i += Math.max(1, Math.ceil(o.total / 10))) g += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle">${i}</text>`;
+  g += `<rect x="${m.l}" y="${y(o.high)}" width="${W - m.l - m.r}" height="${Math.max(0, y(o.low) - y(o.high))}" fill="var(--accent)" opacity=".07"/>`;
+  g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(o.high)}" y2="${y(o.high)}" stroke="var(--alert)" stroke-dasharray="5 4"/><line x1="${m.l}" x2="${W - m.r}" y1="${y(o.low)}" y2="${y(o.low)}" stroke="var(--alert)" stroke-dasharray="5 4"/>`;
+  series.forEach(s => { g += `<polyline fill="none" stroke="${s.c}" stroke-width="${s.w}" stroke-linejoin="round" points="${s.v.map((v, i) => x(i) + ',' + y(v)).join(' ')}"/>`; });
+  const raw = series.find(s => s.key === 'raw'); if (raw) raw.v.forEach((v, i) => g += `<circle cx="${x(i)}" cy="${y(v)}" r="2.4" fill="var(--raw)"/>`);
+  o.alarms.forEach((a, i) => { if (a && i < n) { const v = (raw || series[0]).v[i]; g += `<circle cx="${x(i)}" cy="${y(v)}" r="5.5" fill="none" stroke="var(--alert)" stroke-width="2"/>`; } });
+  return `<svg class="chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Line chart of ${esc(o.name)} readings over ${o.total} samples">${g}</svg>`;
+}
+function renderTabs() {
+  const r = S.res; const tabs = $('#sensorTabs'), tg = $('#seriesToggles');
+  if (!r) { tabs.innerHTML = ''; tg.innerHTML = ''; $('#chart').innerHTML = ''; return; }
+  tabs.innerHTML = r.sensors.map((s, i) => `<button class="tab" type="button" aria-pressed="${i === S.sel}" data-s="${i}">${esc(s.name)}</button>`).join('');
+  tabs.querySelectorAll('[data-s]').forEach(b => b.onclick = () => { S.sel = +b.dataset.s; S.upto = null; renderTabs(); renderChart(); });
+  tg.innerHTML = Object.keys(S.show).map(k => `<label class="chk"><input type="checkbox" data-k="${k}" ${S.show[k] ? 'checked' : ''}><i style="background:${COL[k]}"></i>${NAME[k]}</label>`).join('');
+  tg.querySelectorAll('[data-k]').forEach(b => b.onchange = () => { S.show[b.dataset.k] = b.checked ? 1 : 0; renderChart(); });
+}
+function renderChart() {
+  const r = S.res; if (!r) return;
+  const s = r.sensors[S.sel], n = s.raw.length, k = S.upto == null ? n : S.upto;
+  const sc = r.scale, series = Object.keys(S.show).filter(key => S.show[key]).map(key => ({ key, c: COL[key], v: s[key].slice(0, k), w: key === 'raw' ? 1.2 : 2.2 }));
+  if (!series.length) series.push({ key: 'raw', c: COL.raw, v: s.raw.slice(0, k), w: 1.2 });
+  $('#chart').innerHTML = chartSvg(series, { low: s.low, high: s.high, sc, total: n, name: s.name, alarms: s[$('#policy').value].slice(0, k) });
+  const sl = $('#scrub'); sl.max = n; sl.value = k; $('#scrubTxt').textContent = k + ' / ' + n + ' samples';
+  $('#limitCtl').innerHTML = `<div class="field"><label for="lo">Low limit (${esc(s.name)})</label><input id="lo" type="number" step="${sc === 100 ? 0.1 : 1}" value="${s.low / sc}"></div><div class="field"><label for="hi">High limit</label><input id="hi" type="number" step="${sc === 100 ? 0.1 : 1}" value="${s.high / sc}"></div>`;
+  const upd = () => { const lo = parseFloat($('#lo').value), hi = parseFloat($('#hi').value); if (Number.isFinite(lo) && Number.isFinite(hi) && lo <= hi) { S.limits[s.id] = [Math.round(lo * sc), Math.round(hi * sc)]; run(); } };
+  $('#lo').onchange = upd; $('#hi').onchange = upd;
+}
+/* ---------- tables ---------- */
+function renderAlarms() {
+  const r = S.res, t = $('#alarmTbl'); if (!r) { t.innerHTML = ''; return; }
+  t.innerHTML = '<tr><th>Sensor</th><th class="n">Raw</th><th class="n">Average</th><th class="n">Median</th></tr>' +
+    r.sensors.map(s => `<tr><td>${esc(s.name)}</td><td class="n">${s.alarms.raw}</td><td class="n">${s.alarms.avg}</td><td class="n ${s.alarms.med <= s.alarms.raw ? 'good' : 'bad'}">${s.alarms.med}</td></tr>`).join('');
+  const tot = k => r.sensors.reduce((a, s) => a + s.alarms[k], 0);
+  $('#alarmNote').textContent = `Totals: raw ${tot('raw')}, average ${tot('avg')}, median ${tot('med')}. The median ignores single-sample glitches; the average spreads a spike across its window.`;
+}
+function renderComp() {
+  const r = S.res; if (!r) { $('#compKpi').innerHTML = ''; $('#codeTbl').innerHTML = ''; return; }
+  const s = r.sensors[S.sel], c = s.comp;
+  $('#compKpi').innerHTML = `<div><b>${c.ratio.toFixed(2)}&times;</b><span>ratio, ${esc(s.name)}</span></div><div><b>${c.rawBytes} &rarr; ${c.bytes}</b><span>bytes (${c.bits} bits)</span></div><div><b>${c.unique}</b><span>unique deltas of ${c.samples} samples</span></div>`;
+  $('#codeTbl').innerHTML = '<tr><th class="n">Delta</th><th class="n">Count</th><th>Huffman code</th></tr>' + c.table.slice(0, 12).map(x => `<tr><td class="n">${x.sym > 0 ? '+' : ''}${x.sym}</td><td class="n">${x.freq}</td><td class="mono">${x.code}</td></tr>`).join('') + (c.table.length > 12 ? `<tr><td colspan="3" class="mute small">+ ${c.table.length - 12} more symbols</td></tr>` : '');
+}
+function renderRadio() {
+  const r = S.res, t = $('#radioTbl'); if (!r) { t.innerHTML = ''; return; }
+  const o = { batch: Math.max(4, Math.trunc(num('rBatch', 20))), payload: Math.max(1, Math.trunc(num('rPayload', 12))), cap: Math.max(1, Math.trunc(num('rCap', 8))), tpp: Math.max(1, Math.trunc(num('rTpp', 4))) };
+  const q = radioSim(r.sensors, o), row = (n, x) => `<tr><td>${n}</td><td class="n">${x.offered}</td><td class="n">${x.sent}</td><td class="n ${x.dropped ? 'bad' : 'good'}">${x.dropped}</td><td class="n">${x.maxDepth}/${o.cap}</td></tr>`;
+  t.innerHTML = '<tr><th>Mode</th><th class="n">Packets offered</th><th class="n">Sent</th><th class="n">Dropped</th><th class="n">Max queue depth</th></tr>' + row('Uncompressed', q.raw) + row('Delta + Huffman', q.compressed);
+  S.radio = q;
+}
+/* ---------- savings ---------- */
+function renderSavings() {
+  const r = S.res; let ratio = 1, red = 90, src = 'Run the demo to take compression and alarm figures from your data.';
+  if (r) {
+    const raw = r.sensors.reduce((a, s) => a + s.comp.rawBytes, 0), cmp = r.sensors.reduce((a, s) => a + s.comp.bytes, 0);
+    ratio = raw / cmp; const tr = r.sensors.reduce((a, s) => a + s.alarms.raw, 0), tm = r.sensors.reduce((a, s) => a + s.alarms.med, 0);
+    red = tr ? Math.round((1 - tm / tr) * 100) : 0;
+    src = `From the demo: measured compression ${ratio.toFixed(2)}x and ${tr} raw alarms reduced to ${tm} (${red}% removed). Set the two percentage inputs from these, or from your own field experience.`;
+  }
+  $('#savingsSrc').textContent = src;
+  const dev = num('sDev', 500), iv = Math.max(1, num('sInt', 10)), by = num('sByte', 2), mb = num('sMb', 0.8), keep = num('sKeep', 50) / 100, gl = num('sGl', 8), rd = num('sRed', 90) / 100, fc = num('sCost', 30), one = num('sOne', 15000);
+  const mbRaw = dev * (30 * 86400 / iv) * by / 1e6, mbSaved = mbRaw * (1 - 1 / ratio) * keep, dataUsd = mbSaved * mb, alarmsAvoided = dev * gl * rd, alarmUsd = alarmsAvoided * fc;
+  const month = dataUsd + alarmUsd, year = month * 12, pay = month > 0 ? one / month : Infinity;
+  const usd = v => '$' + Math.round(v).toLocaleString('en-US');
+  $('#savKpi').innerHTML = `<div><b>${usd(year)}</b><span>estimated saving per year</span></div><div><b>${pay === Infinity ? 'n/a' : pay.toFixed(1)}</b><span>months to pay back ${usd(one)}</span></div>`;
+  $('#savTbl').innerHTML = '<tr><th>Per month</th><th class="n">Volume</th><th class="n">Saving</th></tr>' +
+    `<tr><td>Radio data (raw ${mbRaw.toFixed(1)} MB)</td><td class="n">${mbSaved.toFixed(1)} MB</td><td class="n">${usd(dataUsd)}</td></tr>` +
+    `<tr><td>False alarms avoided</td><td class="n">${Math.round(alarmsAvoided).toLocaleString('en-US')}</td><td class="n">${usd(alarmUsd)}</td></tr>` +
+    `<tr><td><b>Total</b></td><td></td><td class="n"><b>${usd(month)}</b></td></tr>`;
+}
+/* ---------- code map ---------- */
+const FILES = [
+  ['CircularBuffer.hpp', 'Ring buffer, two overflow policies', 'CircularBuffer class; used in pipeline() for sensor buffers and in radioSim() for the queue'],
+  ['SignalSource.hpp', 'CSV parser (CsvReader), generated signals', 'parseCsv() mirrors CsvReader; "Generate noisy data" mirrors the NOISY source'],
+  ['Sampler.hpp', 'Simulated clock, one buffer per channel', 'the tick loop inside pipeline()'],
+  ['Deque.hpp', 'Fixed-size double-ended queue', 'arrays inside MonotonicDeque and SlidingWindow'],
+  ['MonotonicDeque.hpp', 'Sliding min and max in O(1)', 'MonotonicDeque class: "window min/max" lines on the chart'],
+  ['SlidingWindow.hpp', 'Running average + min + max', 'SlidingWindow class: "moving average" line'],
+  ['MinMaxHeap.hpp', 'Two heaps, lazy deletion, running median', 'Heap + RunningMedian classes: "median" line'],
+  ['HashMap.hpp', 'Sensor name to stats and alarm', 'SensorHashMap class: Alarms table and alarm markers'],
+  ['DeltaEncoder.hpp', 'Sample to difference', 'DeltaEncoder class inside compress()'],
+  ['HuffmanTree.hpp', 'Huffman tree via min-heap', 'buildHuffman() + HuffMinHeap: code table'],
+  ['TelemetryCompressor.hpp', 'Delta + frequency count + Huffman + size', 'compress(): ratio and bytes shown in the demo and savings'],
+  ['Queue.hpp', 'Packet FIFO', 'radioSim(): Radio link table'],
+  ['main.cpp', 'Command-line menu', 'the same flow as the page: load, compress, filter, queue'],
+  ['Member3_Sample.CSV', 'Your sample data', 'loaded into the demo box on page load'],
+  ['DeltaEncoder.cpp', 'Duplicate of DeltaEncoder.hpp', 'not used (the header already contains everything)'],
+  ['SensorSimulator.cpp, TelemetryCompressor.cpp, TelemetryPipeline.cpp, sample_telemetry.csv', 'Empty files', 'not used']
+];
+const SNIPS = [
+  ['CircularBuffer.hpp', 'push() with the two overflow policies', `bool push(const T& value) {
+    if (count_ == N) {
+        if (Policy == OverflowPolicy::DROP_NEWEST) return false;
+        data_[head_] = value;          // overwrite the oldest
+        head_ = advance(head_);
+        return true;
+    }
+    data_[wrapIndex(head_ + count_)] = value;
+    ++count_;  return true;
+}`, 'CircularBuffer.push (pipeline, radioSim)'],
+  ['MonotonicDeque.hpp', 'sliding max in amortised O(1)', `while(!maxQueue.empty() && maxQueue.getBack().val <= sample)
+    maxQueue.pop_back();
+maxQueue.push_back({next_id, sample});`, 'MonotonicDeque.push'],
+  ['MinMaxHeap.hpp', 'median: choose a half, then rebalance', `if (!small.empty())  goesSmall = value <= small.top().value;
+...
+if (goesSmall) small.insert(value, nextId);
+else           big.insert(value, nextId);
+rebalance();   // halves differ by at most one`, 'RunningMedian.add'],
+  ['HashMap.hpp', 'alarm decision per reading', `data.alarmActive =
+    (value < data.lowThreshold ||
+     value > data.highThreshold);
+alarmNow = data.alarmActive;`, 'SensorHashMap.addReading'],
+  ['DeltaEncoder.hpp', 'first sample raw, then differences', `if (isFirstSample) { isFirstSample = false;
+    lastValue = currentSample; return currentSample; }
+int16_t delta = currentSample - lastValue;
+lastValue = currentSample;  return delta;`, 'DeltaEncoder.encode'],
+  ['HuffmanTree.hpp', 'merge the two rarest nodes until one root remains', `while (minHeap.size() > 1) {
+    uint8_t left  = minHeap.pop(nodePool);
+    uint8_t right = minHeap.pop(nodePool);
+    uint8_t parent = createNode(-1,
+        nodePool[left].frequency + nodePool[right].frequency, left, right);
+    minHeap.push(parent, nodePool);
+}`, 'buildHuffman'],
+  ['Sampler.hpp', 'one tick = one sample per due channel', `if (c.source.next(tick_, v)) {
+    if (c.buffer.isFull()) c.flags |= FLAG_OVERFLOWED;
+    c.buffer.push(v);
+}`, 'tick loop in pipeline()'],
+  ['Queue.hpp', 'bounded packet queue (drop newest)', `bool enqueue(const T& item) { return buf_.push(item); }
+bool dequeue(T& out)       { return buf_.pop(out); }
+CircularBuffer<T, N, OverflowPolicy::DROP_NEWEST> buf_;`, 'radioSim()']
+];
+function renderCode() {
+  $('#fileTbl').innerHTML = '<tr><th>Your file</th><th>What it does</th><th>Where it is used on this page</th></tr>' + FILES.map(f => `<tr><td class="mono">${esc(f[0])}</td><td>${esc(f[1])}</td><td>${esc(f[2])}</td></tr>`).join('');
+  $('#snips').innerHTML = SNIPS.map(s => `<div class="card"><div><span class="chip">${esc(s[0])}</span></div><h3>${esc(s[1])}</h3><pre>${esc(s[2])}</pre><div class="small mute">Page code: <span class="mono">${esc(s[3])}</span></div></div>`).join('');
+}
+/* ---------- site explanation from live source ---------- */
+const FN = {
+  parseCsv: [parseCsv, 'Reads the text line by line. A header starting "sensor" selects the Member3 layout, otherwise tick,sensorId,value. Decimals are multiplied by 100 so values fit the 16-bit short the C++ uses.'],
+  pipeline: [pipeline, 'The heart of the page. Each tick pushes one sample per sensor into a ring buffer, drains it into the average window and the median, and feeds three hash maps (raw, average, median) to count alarms. Then each sensor is compressed.'],
+  compress: [compress, 'Delta-encodes, counts symbols, builds the Huffman tree, and sums code length times frequency to get the compressed size.'],
+  radioSim: [radioSim, 'Replays the stream in batches, converts bytes to packets, and pushes them through a bounded queue drained at link speed.'],
+  renderSavings: [renderSavings, 'Reads the inputs, takes the ratio and alarm reduction from the demo results, and multiplies out monthly and yearly savings.']
+};
+function renderFn(name) {
+  document.querySelectorAll('#fnTabs .tab').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === name));
+  $('#fnExplain').textContent = FN[name][1]; $('#fnSrc').textContent = FN[name][0].toString();
+}
+$('#fnTabs').innerHTML = Object.keys(FN).map(k => `<button class="tab" type="button" data-f="${k}" aria-pressed="false">${k}</button>`).join('');
+document.querySelectorAll('#fnTabs .tab').forEach(b => b.onclick = () => renderFn(b.dataset.f));
+/* ---------- wiring ---------- */
+function genNoisy() {
+  let s = 987654321; const rnd = () => { s ^= s << 13; s >>>= 0; s ^= s >>> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
+  const base = { 1: 2200, 2: 330, 3: 98 }, nz = { 1: 15, 2: 3, 3: 4 }, spike = { 1: 6000, 2: -260, 3: 90 }; const L = ['tick,sensorId,value'];
+  for (let t = 0; t < 60; t++) for (const id of [1, 2, 3]) { let v = base[id] + Math.round((rnd() - .5) * 2 * nz[id]) + Math.round(t * (id === 1 ? 1.2 : 0)); if (rnd() < 0.06) v += spike[id]; L.push(`${t},${id},${v}`); }
+  return L.join('\n') + '\n';
+}
+$('#csv').value = SAMPLE_CSV;
+$('#runBtn').onclick = () => { S.limits = {}; run(); };
+$('#useSample').onclick = () => { $('#csv').value = SAMPLE_CSV; S.limits = {}; S.sel = 0; run(); };
+$('#genNoisy').onclick = () => { $('#csv').value = genNoisy(); S.limits = {}; S.sel = 0; run(); };
+$('#file').onchange = e => { const f = e.target.files[0]; if (!f) return; const rd = new FileReader(); rd.onload = () => { $('#csv').value = String(rd.result).slice(0, 400000); S.limits = {}; S.sel = 0; run(); }; rd.readAsText(f); };
+['avgW', 'medW', 'bufN'].forEach(id => $('#' + id).onchange = run);
+$('#policy').onchange = renderChart;
+['rBatch', 'rPayload', 'rCap', 'rTpp'].forEach(id => $('#' + id).onchange = renderRadio);
+['sDev', 'sInt', 'sByte', 'sMb', 'sKeep', 'sGl', 'sRed', 'sCost', 'sOne'].forEach(id => $('#' + id).oninput = renderSavings);
+$('#scrub').oninput = e => { S.upto = +e.target.value; renderChart(); };
+$('#playBtn').onclick = () => {
+  if (S.timer) { clearInterval(S.timer); S.timer = null; $('#playBtn').textContent = 'Play'; return; }
+  if (!S.res) return; const n = S.res.sensors[S.sel].raw.length; S.upto = 1; $('#playBtn').textContent = 'Stop';
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (reduce) { S.upto = null; renderChart(); $('#playBtn').textContent = 'Play'; return; }
+  S.timer = setInterval(() => { S.upto++; if (S.upto >= n) { S.upto = null; clearInterval(S.timer); S.timer = null; $('#playBtn').textContent = 'Play'; } renderChart(); }, 140);
+};
+document.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => {
+  const t = b.dataset.copy, done = () => { b.textContent = 'Copied'; setTimeout(() => b.textContent = 'Copy', 1500); };
+  try { navigator.clipboard.writeText(t).then(done, () => { b.textContent = 'Select and copy'; }); } catch (e) { b.textContent = 'Select and copy'; }
+});
+renderCode(); renderFn('pipeline'); run();
+</script>
+
+</body>
+</html>
