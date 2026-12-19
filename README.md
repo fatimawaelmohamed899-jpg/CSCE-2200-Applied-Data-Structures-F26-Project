@@ -1,13 +1,24 @@
-Embedded Telemetry Compression & Processing Framework
+# Embedded Telemetry Compression & Processing Framework
+
 An ultra-low memory, zero-heap, zero-STL C++ data processing and lossless compression system tailored for microcontrollers with severe RAM constraints.
-Live Interactive Simulator
-Try the browser-based telemetry simulator and RAM/compression dashboard here: https://<your-project-name>.vercel.app/
-(Runs completely client-side from docs/index.html — no hardware or compilation required.)
-System Architecture
+
+## Live Interactive Simulator
+
+Try the browser-based telemetry simulator and RAM/compression dashboard here:
+`https://your-project-name.vercel.app/`
+
+*(Runs completely client-side from `docs/index.html` — no hardware or compilation required.)*
+
+## System Architecture
+
+```text
 +------------------+     +-------------------+     +-------------------+     +--------------------+
 |  Signal Source   | --> |   Ring Buffer /   | --> |  Delta Encoder    | --> | Huffman Min-Heap   |
 |  & Sampler       |     |   Sliding Window  |     | (Pre-Conditioner) |     | (Static Pool Tree) |
 +------------------+     +-------------------+     +-------------------+     +--------------------+
+```
+
+## Components & Files
 
 | Scope / Component | Files | Responsibilities & Data Structures |
 | :--- | :--- | :--- |
